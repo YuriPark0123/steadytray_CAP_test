@@ -73,6 +73,7 @@ class RobotAPI:
     desk_edge: object = None                        # x of the desk front edge (robot frame), from depth
     desk_z: object = None
     _probing: bool = False
+    _size_locked: bool = False
 
     # ------------------------------------------------------------------ bookkeeping
     def _log(self, fn, args, out):
@@ -111,7 +112,9 @@ class RobotAPI:
         if name == "can":
             info = object_from_tag(obs[tid])
             # real camera: measure the object's size from depth while it stands free (not in the hand)
-            if frame.depth is not None and not self.holding and info["tilt_deg"] < 15:
+            if frame.depth is not None and not self.holding and not self._size_locked and info["tilt_deg"] < 15:
+                # An unsuccessful size measurement cannot validate a previous desk edge.
+                self.desk_edge, self.desk_z = None, None
                 m = measure_object(frame, obs[tid])
                 if m is not None:
                     C.OBJECT["radius"], C.OBJECT["half_h"] = m["radius"], m["height"] / 2
@@ -120,14 +123,14 @@ class RobotAPI:
                         # edge not visible = the desk runs under the camera's view: treat as too close to walk on
                         self.desk_edge = m["edge_x"] if m["edge_visible"] else min(m["edge_x"], MIN_DESK_CLEAR)
                     self.desk_z = float(info["pos"][2] - C.OBJECT["half_h"])
-            elif frame.depth is None and hasattr(self.robot, "desk_edge_x"):     # simulation
+            elif not self.holding and frame.depth is None and hasattr(self.robot, "desk_edge_x"):     # simulation
                 self.desk_edge = self.robot.desk_edge_x(); self.desk_z = float(info["pos"][2] - C.OBJECT["half_h"])
         else:
             excl = None
             if frame.depth is not None:                      # ignore the hand (and a held object) above the tray
                 excl = (self.robot.palm_pose(self.robot.q_des)[0], 0.15)
             info = tray_from_tag(obs[tid], frame, exclude=excl)
-            if info.get("measured"):                         # depth footprint jitters a few cm: median of 5 frames
+            if info.get("measured"):                         # median of 3 to 5 frames when available
                 more = [info]
                 for _ in range(4):
                     f2 = self.robot.camera_frame(); o2 = self._det.detect(f2)
@@ -135,6 +138,12 @@ class RobotAPI:
                         i2 = tray_from_tag(o2[tid], f2, exclude=excl)
                         if i2.get("measured") and abs(np.angle(np.exp(1j * (i2["yaw"] - info["yaw"])))) < 0.3:
                             more.append(i2)
+                            if len(more) == 3 and not any(m["cut_by_image_edge"] for m in more):
+                                # Keep the longer window for unstable or partial observations.
+                                if (np.max(np.ptp([m["pos"] for m in more], axis=0)) < .003
+                                        and np.max(np.ptp([m["half_size"] for m in more], axis=0)) < .003
+                                        and np.ptp([m["yaw"] for m in more]) < .015):
+                                    break
                 info["pos"] = np.median([m["pos"] for m in more], 0)
                 info["yaw"] = float(np.median([m["yaw"] for m in more]))
                 info["half_size"] = np.median([m["half_size"] for m in more], 0)
@@ -151,6 +160,33 @@ class RobotAPI:
         return info
 
     # ------------------------------------------------------------------ planning
+    def refresh_grasp(self, can, plan):
+        """Refresh before the hand occludes the top tag. Preserve can dimensions."""
+        self._fresh(can, "the can")
+        if self.holding or any(self.robot.tactile().values()):
+            self.fail("unexpected contact before final approach")
+        self._size_locked = True
+        try:
+            for _ in range(2):
+                latest = self.detect("can")
+                if latest is not None:
+                    break
+        finally:
+            self._size_locked = False
+        if latest is None or not latest["tilt_deg"] <= 15:
+            self.fail("cannot confirm upright can before reaching")
+        delta = latest["pos"] - can["pos"]
+        distance = float(np.linalg.norm(delta))
+        if not distance <= .025:
+            self.fail("can moved outside local correction range")
+        self._log("refresh_grasp", None, dict(change_mm=round(distance*1000, 2)))
+        if distance < .003:
+            return plan
+        check = self.plan_side_grasp(latest, approach_deg=plan.approach_deg)
+        if check.ik_err >= .01:
+            self.fail("corrected grasp out of reach")
+        return check
+
     def plan_side_grasp(self, obj, approach_deg=None):
         """Side power grasp for a detected can. approach_deg = horizontal direction the palm moves in
         (0 = straight ahead, 90 = towards the robot's left). None = choose the most reachable in [30, 100]."""
@@ -211,6 +247,10 @@ class RobotAPI:
                 grid = [g for g in grid if np.min(np.linalg.norm(blocked - g, axis=1)) > C.OBJECT["radius"] + 0.025]
             if not grid:
                 self.fail("no free spot on the tray")
+            # Try the inner area on the right first. The object can settle towards
+            # the robot during release, especially with a partially hidden top tag.
+            target = tray["pos"][:2] + Rt @ np.array([-.025, -.08])
+            grid.sort(key=lambda g: np.linalg.norm(g - target))
         else:
             grid = [np.asarray(spot, float)]
         best = None
@@ -219,10 +259,10 @@ class RobotAPI:
             # height of the centre above the lowest bottom-rim point for an object tilted by `tilt`
             h_low = C.OBJECT["half_h"] * np.cos(tilt) + C.OBJECT["radius"] * np.sin(tilt)
             # palm yaw about the vertical may change for placing (rotation about world z keeps the tilt)
-            for dyaw in (0, 15, -15, 30, -30):
-                cz, sz = np.cos(np.radians(dyaw)), np.sin(np.radians(dyaw))
-                R = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1.0]]) @ Rf
-                for g in grid:
+            for g in grid:
+                for dyaw in (0, 15, -15, 30, -30):
+                    cz, sz = np.cos(np.radians(dyaw)), np.sin(np.radians(dyaw))
+                    R = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1.0]]) @ Rf
                     obj_c = np.array([g[0], g[1], tray["surface_z"] + h_low + clearance])
                     palm = obj_c - R @ off
                     q, ep, er = self.robot.ik(palm, R, q0=self.robot.q_des, iters=200)
@@ -231,6 +271,8 @@ class RobotAPI:
                     score = ep + ep2 + 0.002 * np.linalg.norm(g - tray["pos"][:2]) + 0.00002 * abs(dyaw)
                     if best is None or score < best[0]:
                         best = (score, g, palm, R, frac, float(np.degrees(tilt)))
+                    if score < .006:
+                        break
                 if best[0] < 0.006 and best[4] == frac:
                     break
             if best[0] < 0.006:
@@ -273,18 +315,17 @@ class RobotAPI:
         self._log("walk", dict(dx=round(dx, 3), dy=round(dy, 3)), dict(epoch=self.epoch))
         return dx, dy
 
-    def _reachable(self, name, info):
-        self._probing = True
+    def _probe_plan(self, name, info):
+        previous, self._probing = self._probing, True
         try:
-            if name == "can":
-                self.plan_side_grasp(info)
-            else:
-                self.plan_place(info, "can")
-            return True
+            return self.plan_side_grasp(info) if name == "can" else self.plan_place(info, "can")
         except TaskFailure:
-            return False
+            return None
         finally:
-            self._probing = False
+            self._probing = previous
+
+    def _reachable(self, name, info):
+        return self._probe_plan(name, info) is not None
 
     def _stance_error(self, name, info):
         if name == "can":
@@ -296,31 +337,31 @@ class RobotAPI:
         g = min(corners, key=lambda p: (p[0] - TRAY_STANCE[0]) ** 2 + (p[1] - TRAY_STANCE[1]) ** 2)
         return g[0] - TRAY_STANCE[0], g[1] - TRAY_STANCE[1]
 
-    def approach(self, name="can", tries=3):
+    def approach(self, name="can", tries=3, *, with_plan=False):
         """Make 'can' (to grasp it) or 'tray' (to place the held can) reachable for the right arm, walking only if
-        needed. Returns a FRESH detection of that object (use it instead of the old one)."""
-        info = None
-        stepped_back = False
+        needed. Optionally return the IK plan from that exact observation to avoid a second solve."""
         for k in range(tries + 1):
             info = self.detect(name)
-            if info is None and not stepped_back:       # too close / off to the side: step back to widen the view
-                stepped_back = True
-                self.log(f"{name} not visible: stepping back 0.10 m to look again")
-                self.walk(-0.10, 0.0); continue
             if info is None:
-                self.fail(f"{name} not visible")
-            if (name == "tray" and not self.held) or self._reachable(name, info):
-                if name == "can" or self.held:
-                    self._log("approach", name, dict(walked=k > 0)); return info
+                # A single dropped frame must not trigger a blind base command.
+                self.robot.step(.06)
+                info = self.detect(name)
+            if info is None:
+                self.fail(f"{name} not visible after stationary recheck")
+            if name == "tray" and not self.held and not with_plan:
+                return info
+            plan = self._probe_plan(name, info)
+            if plan is not None:
+                self._log("approach", name, dict(walked=k > 0))
+                return (info, plan) if with_plan else info
+            if k == tries:
+                break
             dx, dy = self._stance_error(name, info)
             if abs(dx) < 0.02 and abs(dy) < 0.02:
                 break
             self.log(f"{name} out of reach at {np.round(info['pos'][:2], 3).tolist()}: walking dx={dx:+.2f} dy={dy:+.2f}")
             self.walk(dx, dy)
-        info = self.detect(name)
-        if info is None:
-            self.fail(f"{name} not visible after walking")
-        self._log("approach", name, dict(walked=True)); return info
+        self.fail(f"{name} out of reach after bounded approach")
 
     # ------------------------------------------------------------------ motion
     def go_ready(self):
@@ -369,8 +410,7 @@ class RobotAPI:
         self.holding = posture == "squeeze"
 
     def release_object(self, name="can"):
-        """Let go of an object that rests on a surface and back the hand away from it (validated sequence,
-        hand lab strategy H + robot tests): press the hand 2 cm down (the supported object slips up in the grip,
+        """Release after support contact (MuJoCo tests). Press the hand 5 mm down (the supported object slips up in the grip,
         unhooking the thumb) -> thumb flexion open -> fingers open -> hand 2 cm further down (sliding along the
         object) -> palm 1.5 cm off the object -> slide 4 cm towards the wrist so the opposed thumb clears the object
         -> thumb opposition open -> back off 7 cm.
@@ -378,7 +418,7 @@ class RobotAPI:
         q = list(getattr(self.robot, "hand_des", G.SQUEEZE))
         p, R = self.robot.palm_pose(self.robot.q_des)
         a, f = R[:, 0], R[:, 2]
-        p = p - np.array([0, 0, 0.02]); self.robot.move_palm(p, R, 0.5, settle=0.1)
+        p = p - np.array([0, 0, 0.005]); self.robot.move_palm(p, R, 0.5, settle=0.1)
         self.robot.set_hand([q[0], 0.0] + q[2:], 0.4)
         self.robot.set_hand([q[0], 0, 0, 0, 0, 0], 0.6); self.robot.step(0.1)
         p = p - np.array([0, 0, 0.02]); self.robot.move_palm(p, R, 0.5, settle=0.1)
@@ -427,12 +467,17 @@ class RobotAPI:
         if tray is not None and tray.get("_epoch", self.epoch) != self.epoch:
             tray = None                                     # stale after walking: look again
         tray = tray or self.detect("tray")
-        obj = self.detect(name)
+        # A tray rim or the desk below it must not redefine the known can size.
+        self._size_locked = True
+        try:
+            obj = self.detect(name)
+        finally:
+            self._size_locked = False
         if obj is None or tray is None:
             self._log("on_tray", name, None); return False
         c, s = np.cos(-tray["yaw"]), np.sin(-tray["yaw"])
         loc = np.array([[c, -s], [s, c]]) @ (obj["pos"][:2] - tray["pos"][:2])
-        inside = bool(abs(loc[0]) < tray["half_size"][0] and abs(loc[1]) < tray["half_size"][1])
+        inside = bool(np.all(np.abs(loc) + C.OBJECT["radius"] < tray["half_size"]))
         upright = bool(obj["tilt_deg"] < 10)
         on_surface = bool(abs(obj["pos"][2] - C.OBJECT["half_h"] - tray["surface_z"]) < 0.02)
         ok = inside and upright and on_surface
@@ -440,7 +485,7 @@ class RobotAPI:
 
     # ------------------------------------------------------------------ namespace for the program
     def namespace(self):
-        fns = ["detect", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
+        fns = ["detect", "refresh_grasp", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
                "set_hand", "release_object", "lower_until_contact", "wait", "tactile", "is_grasped", "register_held", "release_held", "on_tray", "log", "fail",
                "walk", "approach"]
         ns = {f: getattr(self, f) for f in fns}

@@ -58,17 +58,44 @@ class TagDetector:
             R_cam = CV2MJ @ Rt
             if frame.depth is not None:
                 # position from depth over the tag face: independent of the printed tag size
-                mask = np.zeros(frame.depth.shape, np.uint8)
-                cv2.fillConvexPoly(mask, np.round(d.corners).astype(np.int32), 1)
-                vs, us = np.nonzero(mask & (frame.depth > 0.15))
-                if len(vs) >= 20:
-                    z = frame.depth[vs, us]
-                    pts = np.stack([(us - K[0, 2]) * z / K[0, 0], (vs - K[1, 2]) * z / K[1, 1], z], 1)
-                    zc = np.median(z)
-                    c = np.array([(d.center[0] - K[0, 2]) * zc / K[0, 0], (d.center[1] - K[1, 2]) * zc / K[1, 1], zc])
-                    if len(pts) >= 50:                          # plane through the tag face: centre on the ray
-                        q0 = pts.mean(0); nn = np.linalg.svd(pts - q0, full_matrices=False)[2][2]
-                        ray = c / np.linalg.norm(c); c = ray * (nn @ q0) / (nn @ ray)
+                # Work in a tag-sized crop. Avoid mixing the cylinder edge or background
+                # into the plane when colour and depth do not register perfectly.
+                corners = np.rint(d.center + .86 * (d.corners - d.center)).astype(np.int32)
+                x, y, w, h = cv2.boundingRect(corners)
+                if x < 0 or y < 0 or y+h > gray.shape[0] or x+w > gray.shape[1]:
+                    continue
+                mask = np.zeros((h, w), np.uint8)
+                cv2.fillConvexPoly(mask, corners - np.array([x, y], np.int32), 1)
+                z = frame.depth[y:y+h, x:x+w]
+                vs, us = np.nonzero((mask > 0) & (z > .15) & (z < 2.5))
+                if len(us) >= 20:
+                    z = z[vs, us]
+                    pts = np.stack([((us+x) - K[0, 2]) * z / K[0, 0],
+                                    ((vs+y) - K[1, 2]) * z / K[1, 1], z], 1)
+                    ray = np.array([(d.center[0]-K[0, 2])/K[0, 0],
+                                    (d.center[1]-K[1, 2])/K[1, 1], 1.])
+                    c = ray * np.median(z)
+                    # Reject depth spikes before fitting; keep perspective variation
+                    # across the expected physical tag. No N x N singular vectors.
+                    pts = pts[np.abs(z-c[2]) < .8*size]
+                    if len(pts) >= 50:
+                        q0 = pts.mean(0)
+                        nn = np.linalg.svd(pts-q0, full_matrices=False)[2][-1]
+                        if abs(nn @ ray) > .25:
+                            hit = ray * ((nn @ q0) / (nn @ ray))
+                            if abs(hit[2]-c[2]) < .01:
+                                c = hit
+                                # A small oblique tag can yield the alternate planar
+                                # PnP solution. Only disambiguate on a well-supported
+                                # flat depth patch. Do not assume an upright object.
+                                normal = CV2MJ @ (nn if nn @ ray < 0 else -nn)
+                                if (normal @ R_cam[:, 2] < .85 and abs(nn @ ray) > .45
+                                        and len(pts) >= .7*len(z)
+                                        and np.std((pts-q0) @ nn) < .0025):
+                                    right = np.cross(R_cam[:, 1], normal)
+                                    if np.linalg.norm(right) > .4:
+                                        right /= np.linalg.norm(right)
+                                        R_cam = np.column_stack([right, np.cross(normal, right), normal])
                     self.size_ratio[d.tag_id] = float(np.linalg.norm(c) / np.linalg.norm(pose[:3, 3]))
                     p_cam = CV2MJ @ c
             out[d.tag_id] = TagObs(d.tag_id, frame.cam_pos + frame.cam_R @ p_cam, frame.cam_R @ R_cam,
@@ -129,14 +156,21 @@ def measure_object(frame, t: TagObs):
 def measure_support_edge(frame, p0, n, tol=0.008):
     """Front edge (smallest x, towards the robot) of the surface the object stands on, e.g. the desk edge.
     edge_visible=False if that surface runs out of the bottom of the image (the edge may be even closer)."""
-    P = _cloud_img(frame); H = P.shape[0]
-    dist = np.abs(np.nan_to_num((P - p0) @ n, nan=1.0))
-    on = dist < tol
-    on &= np.abs(np.nan_to_num(P[..., 1], nan=9.0) - p0[1]) < 0.5           # within 0.5 m sideways of the object
+    # Only the distance to the plane and the lateral band are needed before
+    # morphology. Project those scalars directly instead of a full H x W x 3 cloud.
+    z = frame.depth
+    H, W = z.shape
+    u = (np.arange(W)-frame.K[0, 2])/frame.K[0, 0]
+    v = (frame.K[1, 2]-np.arange(H)[:, None])/frame.K[1, 1]
+    def component(axis):
+        return z * (axis[0]*u + axis[1]*v - axis[2])
+    dist = component(n @ frame.cam_R) + (frame.cam_pos - p0) @ n
+    lateral = component(frame.cam_R[1]) + frame.cam_pos[1] - p0[1]
+    on = (z >= .15) & (z <= 2.5) & (np.abs(dist) < tol) & (np.abs(lateral) < .5)
     on = cv2.morphologyEx(on.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)) > 0
     if on.sum() < 500:
         return dict(edge_x=None, edge_visible=False)
-    x = P[on][:, 0]
+    x = component(frame.cam_R[0])[on] + frame.cam_pos[0]
     return dict(edge_x=float(np.percentile(x, 1.0)), edge_visible=bool(on[H - 6:].sum() < 20))
 
 
@@ -167,12 +201,13 @@ def measure_tray(frame, t: TagObs, exclude=None, tol=0.004):
         inl = Q[np.abs((Q - c0) @ n) < band]
         if len(inl) < 300:
             return None
-        c0 = inl.mean(0); n = np.linalg.svd(inl[::4] - c0)[2][2]; n = n if n[2] > 0 else -n
+        c0 = inl.mean(0); n = np.linalg.svd(inl[::4] - c0, full_matrices=False)[2][2]; n = n if n[2] > 0 else -n
     pc = frame.cam_R.T @ (t.pos - frame.cam_pos)                       # tag centre pixel
     tu = int(frame.K[0, 0] * pc[0] / -pc[2] + frame.K[0, 2]); tv = int(-frame.K[1, 1] * pc[1] / -pc[2] + frame.K[1, 2])
     comp = None
+    valid_points = P[valid]
     for it in range(4):                       # segment -> refit the plane on the whole segment -> segment again
-        dist = np.full((H, W), np.nan); dist[valid] = (P[valid] - c0) @ n
+        dist = np.full((H, W), np.nan); dist[valid] = valid_points @ n - c0 @ n
         on = (np.abs(np.nan_to_num(dist, nan=1.0)) < tol).astype(np.uint8)
         on = cv2.morphologyEx(on, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))   # fill depth holes on dark surfaces
         on = cv2.morphologyEx(on, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))    # cut thin bridges to other surfaces
@@ -186,8 +221,10 @@ def measure_tray(frame, t: TagObs, exclude=None, tol=0.004):
             return None
         S = P[comp][::7]
         S = S[np.abs((S - c0) @ n) < tol]
-        c0 = S.mean(0); n = np.linalg.svd(S - c0)[2][2]; n = n if n[2] > 0 else -n
-    dist = np.full((H, W), np.nan); dist[valid] = (P[valid] - c0) @ n
+        if len(S) < 3:
+            return None
+        c0 = S.mean(0); n = np.linalg.svd(S - c0, full_matrices=False)[2][2]; n = n if n[2] > 0 else -n
+    dist = np.full((H, W), np.nan); dist[valid] = valid_points @ n - c0 @ n
     # colour stage: the tray surface has one colour. Separates it from a nearby surface at almost the same height
     # (thin tray on a desk) and fills depth holes (dark / glossy trays). 3D of every pixel = its ray hits the plane.
     lab_img = cv2.cvtColor(frame.rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
@@ -223,7 +260,7 @@ def measure_tray(frame, t: TagObs, exclude=None, tol=0.004):
     ys, xs = np.nonzero(comp)
     edge = bool(xs.min() < 3 or ys.min() < 3 or xs.max() > W - 4 or ys.max() > H - 4)
     c, s = np.cos(yaw), np.sin(yaw)
-    Pv = P[valid]; dv = dist[valid]
+    Pv = valid_points; dv = dist[valid]
     loc = (Pv[:, :2] - centre[:2]) @ np.array([[c, -s], [s, c]])
     above = (dv > 0.015) & (dv < 0.40) & (np.abs(loc[:, 0]) < hx) & (np.abs(loc[:, 1]) < hy)
     blocked = Pv[above][:, :2]

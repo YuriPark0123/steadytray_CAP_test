@@ -53,6 +53,7 @@ PLAN=$(python -c 'import json; print(json.load(open("results/preview.json"))["pr
 python cap_pnp/run_chain.py --backend plan --program "$PLAN" --out results/replay.json
 python cap_pnp/test_language.py
 python cap_pnp/test_policy_orchestrator.py
+python cap_pnp/test_field.py
 python cap_pnp/test_flow.py
 python cap_pnp/test_timing.py
 python cap_pnp/test_grasp_monitor.py
@@ -66,7 +67,7 @@ python cap_pnp/test_grasp_feedback.py
 
 ### 시야 밖의 캔과 거리가 먼 캔에 접근하기
 
-`pick_can()`은 빈손일 때 캔을 다시 찾고, 필요하면 `walk(dx, dy)`로 이동한다. 캔이 안 보이면 먼저 제자리에서 다시 보고, 트레이 태그나 깊이에서 찾은 두 손잡이로 좌우 오차를 추정한다. 전방에 먼 책상만 보이면 모서리까지 거리를 확인하고 짧게 전진할 수 있다. 탐색은 최대 두 번이다. 이동 후 두 프레임에서 새 캔 위치가 1 cm 이내로 일치해야 한다. 트레이와 손잡이는 탐색에만 사용하며 캔 좌표를 대신하지 않는다.
+`pick_can()`은 빈손일 때 캔을 다시 찾고, 필요하면 `walk(dx, dy)`로 이동한다. 캔이 안 보이면 먼저 제자리에서 다시 보고, 트레이 태그나 깊이에서 찾은 두 손잡이로 좌우 오차를 추정한다. 전방에 먼 책상만 보이면 모서리까지 거리를 확인하고 짧게 전진할 수 있다. 탐색은 전진과 횡이동을 합쳐 최대 네 번이다. 이동 후 두 프레임에서 새 캔 위치가 1 cm 이내로 일치해야 한다. 트레이와 손잡이는 탐색에만 사용하며 캔 좌표를 대신하지 않는다.
 
 - 접근은 한 번에 최대 12 cm, 기본 다섯 번까지다. 이동 후 캔을 재검출하고 전진 전에는 깊이로 책상 앞 모서리를 확인한다. 책상과 골반 사이에 최소 20 cm를 남긴다. 목표는 전방 42 cm, 오른쪽 22 cm 부근이며 팔의 도달 가능성도 확인한다. 단서가 부족하거나 접촉 이상이 있으면 중단한다.
 - MuJoCo의 CaP는 골반이 고정돼 있어 책상과 물체, 충돌 경계를 함께 이동해 상대 변위를 재현한다. 손잡이 높이와 배치는 이 장면을 기준으로 한다. 실제 다리 보행은 SteadyTray로 전환한 뒤 시뮬레이션한다. 실기용 자율 접근은 검증하지 않았다.
@@ -75,6 +76,22 @@ python cap_pnp/test_grasp_feedback.py
 ```bash
 python cap_pnp/run_chain.py --instruction 'Pick up the can, put it on the tray and carry the tray.' --start_back .24 --start_side -.18 --handoff live --video results/approach.mp4 --states results/poses.npz --out results/approach.json
 ```
+
+### 단일 팔 실기 전 읽기 전용 점검
+
+로봇 PC의 저장소 루트에서 카메라와 관절 상태를 읽는다. 아래 도구는 손, 팔, 다리에 명령을 보내지 않는다. 자동 검색이 안 되면 실제 네트워크 인터페이스를 `--net`으로 지정한다. `--no-dds`는 고정 기립 모델로 카메라 입력만 점검한다. 이 모드로 실제 관절 자세에 따른 위치 오차를 검증할 수 없다.
+
+```bash
+python cap_pnp/tools/cap_perception_check.py --n 100 --timing-out results/preflight.json
+```
+
+- 캔과 트레이를 움직이지 않은 상태에서 `can_seen`, `tray_seen`, `can_sized`, `tray_measured`와 `max_can_miss_frames`를 확인한다. 태그를 읽어도 깊이로 크기를 측정하지 못할 수 있다.
+- 줄자로 측정한 캔 중심을 미터로 `--reference-can X Y Z`에 주면 `can.bias_xyz_mm`에 관측 중앙값에서 실측값을 뺀 차이가 기록된다. 골반 기준 앞이 +X, 왼쪽이 +Y, 바닥 기준 위가 +Z다. `p95_spread_mm`은 중앙값 주변의 흔들림이다. 절대 위치 정확도는 별도로 확인해야 한다.
+- `support_tilt_deg`는 캔 주변 지지면의 추정 기울기다. 수평인 책상에서 값이 크면 카메라 장착각과 관절 상태를 먼저 확인한다. 자동 보정에 쓰지 않는다. 장착각 오차를 ±1.5°로 모의한 시험에서 실패가 있었다.
+- `timing.tag_compute`, `size_compute`, `tray_compute`는 계산 시간이다. `unknown_clock_frames`가 있으면 해당 프레임의 `receipt_to_*`는 수신 이후 시간만 나타낸다. 점검 도구는 캔과 트레이를 모두 처리하므로 연속 프레임 검사 간격은 카메라의 프레임 주기와 다를 수 있다.
+- `run_real.py`는 단일 팔 실험용이다. 기본 파일 프로그램은 손을 준비하고 캔을 다시 확인한 뒤에 팔을 뻗는다. 위치 차이가 3~25 mm면 같은 방향에서 다시 계획한다. 그보다 크거나 확인에 실패하면 중단한다. 팔로 태그가 가려지는 동안의 물체 이동은 추적하지 않는다. 놓기 전에 파지를 재검사하고 첫 하강량을 5 mm로 줄였다. 안착 검사에는 반지름도 포함한다. 이 변경은 MuJoCo에서만 시험했다.
+- 실기 카메라는 관절 상태를 반영해 매번 포즈를 갱신한다. 수신 때 호스트 기준 150 ms를 넘긴 영상을 최대 세 프레임까지 다시 확인하고 관절 상태가 100 ms를 넘겼으면 카메라 사용을 중단한다. 이 값은 실험 설정이다. 장치 시계만 제공되는 경우 영상의 절대 나이를 판정할 수 없다. 첫 관측은 준비용으로 버린다. 단일 팔 프로그램은 미검출 시 제자리에서 재확인하고, 계속 보이지 않으면 멈춘다. 태그를 찾으려고 움직이는 동작은 MuJoCo 운반 경로에만 있다.
+- `--dry-run`은 모터 명령을 보내지 않는다. 손 접촉도 발생하지 않으므로 파지 성공 시험에 사용할 수 없다. 하단 실기 전 확인 항목을 참고한다.
 
 ### 추론 지연과 관측 시점 확인
 

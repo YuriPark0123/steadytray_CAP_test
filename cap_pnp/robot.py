@@ -37,7 +37,7 @@ def _gains(name):
 
 class G1Revo2Sim:
     def __init__(self, xml=os.path.join(HERE, "assets", "scene.xml"), stand=None, control_hz=100, record=True,
-                 ik_waist=True):
+                 ik_waist=True, render_camera=True):
         if not os.path.exists(xml):           # fresh checkout: scene.xml is generated (absolute mesh paths)
             import build_scene; build_scene.build(out=xml)
         self.m = mujoco.MjModel.from_xml_path(xml)
@@ -86,7 +86,7 @@ class G1Revo2Sim:
             self._r_ext = mujoco.Renderer(m, 540, 720)
             self.cam = mujoco.MjvCamera(); self.cam.lookat[:] = [0.36, -0.08, 0.80]
             self.cam.distance = 1.05; self.cam.azimuth = -140; self.cam.elevation = -24
-        self._r_cam = mujoco.Renderer(m, 480, 640)
+        self._r_cam = mujoco.Renderer(m, 480, 640) if render_camera else None
         self.time_log = []
 
     # ------------------------------------------------------------------ stepping

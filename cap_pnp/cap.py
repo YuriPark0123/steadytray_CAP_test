@@ -10,7 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPT_FILE = os.path.join(HERE, "prompts", "cap_system.md")
-ALLOWED_CALLS = {"detect", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
+ALLOWED_CALLS = {"detect", "refresh_grasp", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
                  "set_hand", "release_object", "lower_until_contact", "wait", "tactile", "is_grasped", "register_held", "release_held", "on_tray", "log", "fail", "walk", "approach",
                  "Pose", "range", "len", "abs", "min", "max", "round", "float", "int", "print", "enumerate", "list",
                  "dict", "sum", "any", "all", "isinstance", "str", "zip", "sorted"}

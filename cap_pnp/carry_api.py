@@ -40,7 +40,8 @@ class CarryAPI(RobotAPI):
         if self.detect("can") is not None:
             return
         # The tray is a landmark for stance only. It cannot supply the can pose.
-        for attempt in range(2):
+        # Two forward observations may be needed in addition to lateral corrections.
+        for attempt in range(4):
             tray = self.detect("tray")
             frame = r.camera_frame()
             landmark = tray["pos"][:2] if tray is not None else post_pair(cloud(frame))
@@ -98,11 +99,14 @@ class CarryAPI(RobotAPI):
                 self.fail("contact before can approach")
             dx, dy = self._stance_error("can", info)
             # Avoid stretching at the edge of the workspace even when IK technically converges.
-            if dx <= .06 and abs(dy) <= .07 and self._reachable("can", info):
+            if dx <= .035 and abs(dy) <= .07 and self._reachable("can", info):
                 self._log("approach", "can", dict(walked=searched or step > 0, steps=step))
                 return info
             if step == tries:
                 break
+            # Do not request a millimetre-scale advance for a lateral correction.
+            if abs(dx) < .01:
+                dx = 0.
             if abs(dy) < .005:
                 dy = 0.
             if dx > 0:

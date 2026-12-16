@@ -55,6 +55,9 @@ def episode(code, layout, video=None, record=False, dr=None):
     gt = ground_truth_success(sim)
     if video:
         sim.save_video(video)
+    sim._r_cam.close()
+    if sim.record:
+        sim._r_ext.close()
     os.remove(xml)
     return dict(layout=layout, dr=dr, program_ok=ok, error=err, sim_time=round(sim.d.time, 1), wall=round(time.time() - t0, 1),
                 **gt, trace=api.trace)

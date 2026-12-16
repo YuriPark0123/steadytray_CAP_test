@@ -166,11 +166,13 @@ class G1Revo2Real:
         from robot import G1Revo2Sim
         self.timing = Timings() if timing else None
         self.last_frame_timing = None
-        self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False)
+        self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False, render_camera=False)
         self.m, self.d = self.kin.m, self.kin.d
         self.names = [self.m.joint(j).name for j in range(29)]
         self.dry_run = dry_run
         self.hand = Revo2Adapter(dry_run=dry_run)
+        if not dry_run and self.hand.sdk is None:
+            raise RuntimeError("live run requires the Revo2 SDK and touch feedback")
         self.grasp_monitor = None
         self.q_meas = np.zeros(29); self.dq_meas = np.zeros(29)
         self._have_state = threading.Event()
@@ -200,6 +202,7 @@ class G1Revo2Real:
     def _on_state(self, msg):
         for i in range(29):
             self.q_meas[i] = msg.motor_state[i].q; self.dq_meas[i] = msg.motor_state[i].dq
+        self._camera_state = time.monotonic(), self.q_meas.copy()
         self._have_state.set()
 
     def _loop(self, hz=100):
@@ -267,8 +270,8 @@ class G1Revo2Real:
     def step(self, seconds):
         time.sleep(seconds)
 
-    def _sync_kin(self):
-        self.d.qpos[self.kin.qadr] = self.q_meas
+    def _sync_kin(self, q=None):
+        self.d.qpos[self.kin.qadr] = self.q_meas if q is None else q
         import mujoco; mujoco.mj_kinematics(self.m, self.d)
 
     def ik(self, pos, R, q0=None, iters=150, **kw):
@@ -363,14 +366,30 @@ class G1Revo2Real:
             self._align = rs.align(rs.stream.color)
             for _ in range(15):
                 self._rs.wait_for_frames(5000)        # auto-exposure settle
-        frames = self._rs.wait_for_frames(5000)
-        if self.timing is not None:
-            self.last_frame_timing = FrameTiming.from_rgbd(frames, rs)
+        # Discard buffered frames after an arm motion. Only compare host timestamps
+        # in the host clock domain. Unknown device clocks stay explicitly unknown.
+        for _ in range(3):
+            frames = self._rs.wait_for_frames(500)
+            stamp = FrameTiming.from_rgbd(frames, rs)
+            if stamp.age_at_receive is None or stamp.age_at_receive <= 150:
+                break
+        else:
+            raise RuntimeError("RGB-D frames older than 150 ms at receipt")
+        self.last_frame_timing = stamp
+        if self.dry_run:
+            joints = self.q_meas.copy()
+        else:
+            when, joints = self._camera_state
+            if time.monotonic() - when > .1:
+                raise RuntimeError("no recent joint state for camera pose")
         fs = self._align.process(frames)
         rgb = np.asanyarray(fs.get_color_frame().get_data()).copy()
         depth = np.asanyarray(fs.get_depth_frame().get_data()).astype(np.float32) * self._dscale
-        self._sync_kin()
-        if self.cam_extrinsics is None:               # model pose of the head camera (VERIFY with a calibration)
+        self._sync_kin(joints)
+        if self.cam_extrinsics is None:
+            # mj_kinematics updates bodies and sites, but not the head camera.
+            import mujoco
+            mujoco.mj_camlight(self.m, self.d)
             c = self.m.camera("head_d435").id
             pos, R = self.d.cam_xpos[c].copy(), self.d.cam_xmat[c].reshape(3, 3).copy()
         else:

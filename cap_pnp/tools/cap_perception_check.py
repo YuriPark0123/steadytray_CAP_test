@@ -26,7 +26,7 @@ import mujoco  # noqa: E402
 import cv2  # noqa: E402
 from timing_stats import FrameTiming, Timings  # noqa: E402
 import task_config as C  # noqa: E402
-from perception import CameraFrame, TagDetector, object_from_tag, tray_from_tag, measure_object  # noqa: E402
+from perception import CameraFrame, TagDetector, object_from_tag, tray_from_tag, measure_object, cloud  # noqa: E402
 
 
 def detect_iface():
@@ -37,6 +37,44 @@ def detect_iface():
     return None
 
 
+def support_tilt(frame, tag, height):
+    """Estimate tilt in the ring around a resting can, independently of the marker normal.
+    A sloping desk, bad joint pose or mount calibration can all cause non-zero tilt.
+    """
+    points = cloud(frame)
+    if points is None:
+        return None
+    delta = points - tag.pos
+    radius = np.linalg.norm(delta[:, :2], axis=1)
+    patch = delta[(radius > .07) & (radius < .14) & (np.abs(delta[:, 2] + height) < .012)]
+    if len(patch) < 100:
+        return None
+    for _ in range(2):
+        centred = patch - patch.mean(axis=0)
+        _, spread, basis = np.linalg.svd(centred, full_matrices=False)
+        if spread[1] < .02 * np.sqrt(len(patch)):
+            return None
+        normal = basis[-1]
+        patch = patch[np.abs(centred @ normal) < .005]
+        if len(patch) < 100:
+            return None
+    return float(np.degrees(np.arccos(np.clip(abs(normal[2]), 0., 1.))))
+
+
+def pose_summary(positions, reference=None):
+    """Stationary-scene repeatability. Absolute error needs an independent tape measurement."""
+    if not positions:
+        return None
+    xyz = np.asarray(positions)
+    centre = np.median(xyz, axis=0)
+    out = dict(n=len(xyz), median_xyz_m=centre.round(5).tolist(),
+               p95_spread_mm=round(float(np.percentile(np.linalg.norm(xyz-centre, axis=1)*1000, 95)), 2))
+    if reference is not None:
+        out["bias_xyz_mm"] = ((centre-np.asarray(reference))*1000).round(2).tolist()
+        out["bias_mm"] = round(float(np.linalg.norm(centre-reference)*1000), 2)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--net", default=None)
@@ -45,14 +83,21 @@ def main():
     ap.add_argument("--save", default=None, help="save the last annotated frame here")
     ap.add_argument("--timing-out", type=Path,
                     help="sample without the display sleep and save camera timing statistics (requires --n)")
+    ap.add_argument("--reference-can", type=float, nargs=3, metavar=("X", "Y", "Z"),
+                    help="independently measured can centre in metres, pelvis x/y and floor z")
     args = ap.parse_args()
+    if args.reference_can and (not args.timing_out or not np.isfinite(args.reference_can).all()):
+        ap.error("--reference-can requires finite metres and --timing-out")
     if args.timing_out and args.n <= 0:
         ap.error("--timing-out requires a positive --n")
     timing = Timings() if args.timing_out else None
     can_seen = 0
+    positions = {"can": [], "tray": []}
+    tilts = []
+    misses = worst_gap = can_sized = tray_measured = unknown_clock = 0
 
     from robot import G1Revo2Sim
-    kin = G1Revo2Sim(os.path.join(CAP, "assets", "scene.xml"), stand=C.STAND, record=False)
+    kin = G1Revo2Sim(os.path.join(CAP, "assets", "scene.xml"), stand=C.STAND, record=False, render_camera=False)
     m, d = kin.m, kin.d
     q = np.array(kin.q_des, dtype=float)
 
@@ -105,9 +150,12 @@ def main():
     k = 0
     try:
         while args.n == 0 or k < args.n:
+            loop_start = time.monotonic()
             frames = pipe.wait_for_frames(5000)
             if timing is not None:
                 stamp = FrameTiming.from_rgbd(frames, rs)
+                unknown_clock += int(stamp.age_at_receive is None)
+                timing.record("wait_for_frames", loop_start)
             fs = align.process(frames)
             rgb = np.asanyarray(fs.get_color_frame().get_data()).copy()
             depth = np.asanyarray(fs.get_depth_frame().get_data()).astype(np.float32) * dscale
@@ -115,24 +163,44 @@ def main():
             mujoco.mj_camlight(m, d)
             pos, R = d.cam_xpos[cam].copy(), d.cam_xmat[cam].reshape(3, 3).copy()
             frame = CameraFrame(rgb=rgb, K=K, cam_pos=pos, cam_R=R, depth=depth)
+            start = time.monotonic()
             obs = det.detect(frame)
             if timing is not None:
+                timing.record("tag_compute", start)
                 stamp.record_age(timing, "tag_scan")
             pz = d.xpos[pel]
             line = [f"cam z={pos[2]:.3f}"]
             if 0 in obs:
+                start = time.monotonic()
                 ms = measure_object(frame, obs[0])
                 if ms is not None:
                     C.OBJECT["radius"], C.OBJECT["half_h"] = ms["radius"], ms["height"] / 2
                 o = object_from_tag(obs[0]); p = o["pos"] - pz * [1, 1, 0]
                 can_seen += 1
+                misses = 0
                 if timing is not None:
+                    can_sized += int(ms is not None)
+                    positions["can"].append(p)
+                    timing.record("size_compute", start)
                     stamp.record_age(timing, "can_pose")
+                    if ms is not None:
+                        tilt = support_tilt(frame, obs[0], ms["height"])
+                        if tilt is not None:
+                            tilts.append(tilt)
                 line.append("can size " + (f"D={2000 * ms['radius']:.0f}mm H={1000 * ms['height']:.0f}mm" if ms else "n/a"))
                 line.append(f"CAN xyz=({p[0]:+.3f},{p[1]:+.3f},{o['pos'][2]:.3f}) top_z={o['top'][2]:.3f} "
                             f"tilt={o['tilt_deg']:.0f}deg m={obs[0].margin:.0f}")
+            else:
+                misses += 1
+                worst_gap = max(worst_gap, misses)
             if 1 in obs:
+                start = time.monotonic()
                 t = tray_from_tag(obs[1], frame); p = t["pos"] - pz * [1, 1, 0]
+                if timing is not None:
+                    positions["tray"].append(p)
+                    timing.record("tray_compute", start)
+                    stamp.record_age(timing, "tray_pose")
+                    tray_measured += int(bool(t.get("measured")))
                 hs = t["half_size"] * 2000
                 line.append(f"TRAY xyz=({p[0]:+.3f},{p[1]:+.3f},{t['surface_z']:.3f}) yaw={np.degrees(t['yaw']):+.0f}deg "
                             f"size={hs[0]:.0f}x{hs[1]:.0f}mm{' (cut by image edge)' if t.get('cut_by_image_edge') else ''} "
@@ -141,7 +209,8 @@ def main():
                 line.append("tag size x" + ",".join(f"{v:.2f}" for v in det.size_ratio.values()))
             if len(line) == 1:
                 line.append("no tag")
-            print(" | ".join(line), flush=True)
+            if timing is None or k == 0 or (k+1) % 30 == 0:
+                print(" | ".join(line), flush=True)
             if args.save:
                 img = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
                 if 1 in obs and "mask" in t:
@@ -160,7 +229,13 @@ def main():
     finally:
         pipe.stop()
         if timing is not None:
-            report = dict(frames=k, can_seen=can_seen, timing=timing.report())
+            report = dict(frames=k, can_seen=can_seen, tray_seen=len(positions["tray"]),
+                          can_sized=can_sized, tray_measured=tray_measured, max_can_miss_frames=worst_gap,
+                          unknown_clock_frames=unknown_clock, measured_joints=not args.no_dds,
+                          support_tilt_samples=len(tilts),
+                          support_tilt_deg=round(float(np.median(tilts)), 3) if tilts else None,
+                          can=pose_summary(positions["can"], args.reference_can),
+                          tray=pose_summary(positions["tray"]), timing=timing.report())
             args.timing_out.parent.mkdir(exist_ok=True, parents=True)
             args.timing_out.write_text(json.dumps(report, indent=2) + "\n")
             print(report)

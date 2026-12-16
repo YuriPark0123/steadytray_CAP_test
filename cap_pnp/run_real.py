@@ -78,14 +78,20 @@ if __name__ == "__main__":
     print("program:", meta); print(code)
     robot = G1Revo2Real(args.iface, dry_run=args.dry_run, timing=args.timing)
     api = MonitoredAPI(robot) if args.monitor_grasp else TimingAPI(robot)
-    if not args.dry_run:
-        input("Robot standing, desk clear except can + tray, e-stop ready. Press Enter to engage the arm ...")
-        robot.engage()
     try:
-        ok, err = cap.execute(code, api)
-    finally:
+        # Start the RGB-D pipeline and warm the detector before taking the arm.
+        # The warm-up observation is never used for planning.
+        api._observe()
         if not args.dry_run:
-            robot.disengage()
+            input("Robot standing, desk clear except can + tray, e-stop ready. Press Enter to engage the arm ...")
+        try:
+            if not args.dry_run:
+                robot.engage()
+            ok, err = cap.execute(code, api)
+        finally:
+            if not args.dry_run:
+                robot.disengage()
+    finally:
         robot.close()
     out = os.path.join(HERE, "results", f"real_{int(time.time())}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)

@@ -26,6 +26,7 @@
 git lfs install
 git clone https://github.com/YuriPark0123/steadytray_CAP_test.git SteadyTray && cd SteadyTray
 git checkout handle-cap-clutter
+export CMAKE_POLICY_VERSION_MINIMUM=3.5                    # apriltag 0.0.16은 CMake 4에서 이것 없이 빌드 실패
 conda env create -f cap_pnp/environment_g1_deploy.yml      # 이름 g1_deploy (MuJoCo 3.2.6, CPU torch, apriltag, scipy, cv2)
 conda activate g1_deploy; export MUJOCO_GL=egl               # 화면 있으면 glfw
 cd cap_pnp
@@ -36,6 +37,9 @@ python run_cap.py --program programs/pick_can_place_tray_lift.py --clutter --see
 # 무작위 배치 평가 (병렬, 1 에피소드 약 3-5분)
 python run_cap.py --program programs/pick_can_place_tray_lift.py --clutter --episodes 12 --seed 100 --workers 12 --out results/x.json
 ```
+- 설치 주의:
+  - yml의 pip 항목 첫 줄에 PyTorch CPU 인덱스(`--extra-index-url https://download.pytorch.org/whl/cpu`)를 넣어 두었다. 없으면 `torch==2.7.0+cpu`가 설치되지 않는다.
+  - `apriltag`는 CMake 4에서 `CMAKE_POLICY_VERSION_MINIMUM=3.5`가 있어야 빌드된다(위 명령에 포함).
 - 쟁반 종류는 환경변수 `CAP_TRAY`로 고른다. 기본값 `handle`은 손잡이 쟁반, `flat`은 평판 쟁반(12-16 결과)이다.
   - `flat`은 이번 변경(왼손 추가, 관절 인덱싱 등) 뒤에 다시 돌려보지 않았다. 12-16 결과를 그대로 재현하려면 `main`을 쓴다.
 - GPU 공유 서버에서 EGL 오류("framebuffer not complete")가 나면 워커 수를 줄인다.
@@ -46,14 +50,17 @@ python run_cap.py --program programs/pick_can_place_tray_lift.py --clutter --epi
 ### 4.1 동작 확인된 것
 **현재 코드(이 브랜치) 공칭 배치 1회**: 성공(`program_ok`, `success_lift` 모두 true). 12-17에 두 서버에서 확인했다.
 
-| 항목 | 이 서버 | 다른 서버 |
-|---|---|---|
-| 캔 놓기 후 쟁반 대비 기울기 | 0° | |
-| 들기 직후 기울기(`lift_tray`) | 1.27° | |
-| 쟁반 최종 기울기 | 1.36° | 1.27°로 보고 |
-| 들고 있는 자세 목표와의 오차 | 2.7 cm(높이 부족) | |
+"정답"은 시뮬레이터가 아는 실제 값(`run_cap` 결과 JSON), "측정"은 프로그램이 카메라·관절로 잰 값(trace)이다.
 
-두 서버의 작은 차이는 렌더링, 깊이 노이즈 등 실행 환경 차이로 보인다. 원인은 따로 확인하지 않았다.
+| 항목 | 종류 | 서버 A(작성 서버) | 서버 B(재개 서버) |
+|---|---|---|---|
+| 캔 놓기 후 쟁반 대비 기울기 | 정답 | 0° | |
+| 들기 직후 기울기 (`lift_tray` → `tilt`) | 측정 | 1.27° | 1.21° |
+| 최종 쟁반 기울기 (`tray_tilt`) | 정답 | 1.36° | 1.27° |
+| 최종 쟁반 기울기 (마지막 `level_tray` → `after`) | 측정 | 1.41° | 1.35° |
+| 들고 있는 자세 목표와의 오차 (`carry_err`) | 정답 | 2.7 cm | 2.7 cm |
+
+두 서버 사이에 0.06–0.09° 차이가 있고 원인은 확인하지 않았다. 측정과 정답의 차이는 두 서버 모두 약 0.05–0.08°다.
 
 정상 동작이지만 오해하기 쉬운 것:
 - `move_tray_to`가 `ok: False`를 반환한다. 목표 높이가 이 손 자세에서 팔이 닿는 한계보다 약 2.5–3 cm 높기 때문이다(성공 판정 1.5 cm).

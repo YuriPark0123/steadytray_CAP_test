@@ -1,0 +1,11823 @@
+{
+ "meta": {
+  "backend": "file",
+  "source": "programs/pick_can_place_tray_lift.py",
+  "prompt_hash": "c43667ff9abd"
+ },
+ "seed": 100,
+ "n": 12,
+ "success": 3,
+ "episodes": [
+  {
+   "layout": {
+    "obj": [
+     0.4112892668555047,
+     -0.23550042633061385
+    ],
+    "tray": [
+     0.4157883022438813,
+     0.09741578986512328
+    ],
+    "tray_yaw": 0.1432354650840417,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.5583290147880584,
+       0.4957771042185515
+      ],
+      "yaw": 0.012227610774252717,
+      "size": [
+       0.035731829243726254,
+       0.03452591196950891,
+       0.06599473638793638
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.4826778689916137,
+       -0.3683516044067434
+      ],
+      "yaw": 0.7885239711411445,
+      "size": [
+       0.033828612654299976,
+       0.054511071099495746
+      ],
+      "tag": 5
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.3300616520890256,
+       0.45580562370426336
+      ],
+      "yaw": 0.5627668998294229,
+      "size": [
+       0.033139058996009246,
+       0.05308334446842511
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7471781716907837,
+       0.16279201036613655
+      ],
+      "yaw": -1.9364943838018749,
+      "size": [
+       0.03342290521459139,
+       0.04981992428134591
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.5421040911437505,
+       -0.21174725137366146
+      ],
+      "yaw": 2.892669272932566,
+      "size": [
+       0.03017535747394319,
+       0.08163849048478987
+      ],
+      "tag": 3
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+   "sim_time": 3.0,
+   "wall": 1.5,
+   "success": false,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    -0.052,
+    -0.329,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.416,
+    0.097,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.0,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.1347,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.516,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.547,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4223,
+       0.0996,
+       0.6979
+      ],
+      "yaw": 0.15112237903252368,
+      "tilt_deg": 0.46893436544518263,
+      "normal": [
+       0.0014,
+       -0.0081,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6979007805552351,
+      "handles": {
+       "left": [
+        0.3259,
+        0.2341,
+        0.7776
+       ],
+       "right": [
+        0.3705,
+        -0.0589,
+        0.7752
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.659,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.28,
+        -0.145,
+        0.722
+       ],
+       "half": [
+        0.015,
+        0.02,
+        0.022
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.33,
+        -0.145,
+        0.722
+       ],
+       "half": [
+        0.025,
+        0.01,
+        0.022
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.44,
+        -0.135,
+        0.722
+       ],
+       "half": [
+        0.025,
+        0.01,
+        0.022
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.48,
+        -0.355,
+        0.757
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.057
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.54,
+        -0.205,
+        0.784
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.084
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.74,
+        0.16,
+        0.753
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.053
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.66,
+     "fn": "log",
+     "args": "6 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.685,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4146,
+       -0.2373,
+       0.7564
+      ],
+      "top": [
+       0.4146,
+       -0.2376,
+       0.8164
+      ],
+      "axis": [
+       -0.0002,
+       -0.0056,
+       1.0
+      ],
+      "yaw": 1.5714116749158529,
+      "tilt_deg": 0.3232308191006794,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.618,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45,
+       30
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.618,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.411,
+       -0.235,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.4245789461272918,
+     -0.20662630539660207
+    ],
+    "tray": [
+     0.3808789812615409,
+     0.10349435178294486
+    ],
+    "tray_yaw": 0.11048559339242298,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.4206495862764653,
+       0.4523219177014761
+      ],
+      "yaw": 3.0953868843536716,
+      "size": [
+       0.03759484677030286,
+       0.0812300698137832
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7513020339675756,
+       -0.1906877266348629
+      ],
+      "yaw": -0.6243185487930654,
+      "size": [
+       0.03226868429054511,
+       0.07115172724436383
+      ],
+      "tag": 4
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7429564147670966,
+       -0.031958780211519544
+      ],
+      "yaw": -2.8522574480216822,
+      "size": [
+       0.027050332489885535,
+       0.024648495894808584,
+       0.05526837205040484
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7435360135700151,
+       0.41968212628438073
+      ],
+      "yaw": 1.3239798318315392,
+      "size": [
+       0.03395514522671566,
+       0.044506776861857215,
+       0.08111443722507847
+      ],
+      "tag": 3
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": true,
+   "error": null,
+   "sim_time": 98.3,
+   "wall": 143.8,
+   "success": true,
+   "tilt": 1.0,
+   "obj_in_tray": [
+    0.025,
+    0.034,
+    0.062
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": true,
+   "tray_surface": [
+    0.403,
+    -0.001,
+    0.772
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": true,
+   "tray_lifted": true,
+   "tray_tilt": 1.03,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.0253,
+   "grip": {
+    "left": [
+     "hand_base",
+     "index_proximal",
+     "index_touch",
+     "middle_touch",
+     "pinky_touch",
+     "ring_touch",
+     "thumb_proximal"
+    ],
+    "right": [
+     "hand_base",
+     "index_proximal",
+     "index_touch",
+     "middle_touch",
+     "pinky_touch",
+     "ring_touch",
+     "thumb_proximal"
+    ]
+   },
+   "success_lift": true,
+   "clutter_moved": [],
+   "success_clean": true,
+   "trace": [
+    {
+     "t": 1797435210.884,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435210.936,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3852,
+       0.1061,
+       0.6999
+      ],
+      "yaw": 0.11047028469851577,
+      "tilt_deg": 0.0021997182661929048,
+      "normal": [
+       -0.0,
+       0.0,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6998975736582395,
+      "handles": {
+       "left": [
+        0.2943,
+        0.2451,
+        0.7784
+       ],
+       "right": [
+        0.327,
+        -0.0495,
+        0.7784
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.047,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.74,
+        -0.185,
+        0.774
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.074
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.74,
+        -0.035,
+        0.758
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.058
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.765,
+        0.38,
+        0.733
+       ],
+       "half": [
+        0.03,
+        0.015,
+        0.033
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.047,
+     "fn": "log",
+     "args": "3 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.076,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4297,
+       -0.2097,
+       0.7545
+      ],
+      "top": [
+       0.4296,
+       -0.2095,
+       0.8145
+      ],
+      "axis": [
+       -0.0021,
+       0.0035,
+       1.0
+      ],
+      "yaw": 1.5725322974777818,
+      "tilt_deg": 0.23258845915603704,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.965,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.0021134665005222734,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.965,
+     "fn": "log",
+     "args": "attempt 0: can at [0.43, -0.21, 0.755], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.078,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.296,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.353,
+       -0.302,
+       0.755
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.002
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.353,
+       -0.301,
+       0.756
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.302,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.353,
+       -0.301,
+       0.756
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.302,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.207,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.353,
+       -0.301,
+       0.756
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.649,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.403,
+       -0.215,
+       0.755
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0016
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.426,
+       -0.205,
+       0.76
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.401,
+       -0.221,
+       0.757
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435212.779,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.422,
+       -0.2,
+       0.762
+      ],
+      "obj_tilt": 3.0,
+      "palm": [
+       0.402,
+       -0.22,
+       0.757
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435212.915,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.422,
+       -0.199,
+       0.763
+      ],
+      "obj_tilt": 6.1,
+      "palm": [
+       0.402,
+       -0.219,
+       0.757
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435212.954,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.422,
+       -0.198,
+       0.763
+      ],
+      "obj_tilt": 6.5,
+      "palm": [
+       0.402,
+       -0.219,
+       0.757
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.312,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.403,
+       -0.215,
+       0.855
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.421,
+       -0.195,
+       0.858
+      ],
+      "obj_tilt": 12.0,
+      "palm": [
+       0.402,
+       -0.216,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.361,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.421,
+       -0.195,
+       0.858
+      ],
+      "obj_tilt": 12.9,
+      "palm": [
+       0.402,
+       -0.216,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.308,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.403,
+       -0.215,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": false,
+      "err": 0.0109
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.423,
+       -0.194,
+       0.925
+      ],
+      "obj_tilt": 18.8,
+      "palm": [
+       0.404,
+       -0.216,
+       0.914
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.897,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0067
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.437,
+       -0.138,
+       0.933
+      ],
+      "obj_tilt": 23.1,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.96,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4267,
+       -0.1341,
+       0.9401
+      ],
+      "top": [
+       0.4468,
+       -0.1484,
+       0.9948
+      ],
+      "axis": [
+       0.3343,
+       -0.238,
+       0.9119
+      ],
+      "yaw": 1.5909348065805993,
+      "tilt_deg": 24.22694518565778,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.437,
+       -0.138,
+       0.933
+      ],
+      "obj_tilt": 23.8,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.96,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": true,
+      "offset_err_mm": 33.8,
+      "tilt_deg": 24.2
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.437,
+       -0.138,
+       0.933
+      ],
+      "obj_tilt": 23.8,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.96,
+     "fn": "log",
+     "args": "can held badly ({'seen': True, 'offset_err_mm': 33.8, 'tilt_deg': 24.2}), putting it back and trying again",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.437,
+       -0.138,
+       0.933
+      ],
+      "obj_tilt": 23.8,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.41,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.403,
+       -0.215,
+       0.855
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 14.7,
+      "obj": [
+       0.418,
+       -0.191,
+       0.867
+      ],
+      "obj_tilt": 24.2,
+      "palm": [
+       0.402,
+       -0.215,
+       0.851
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.182,
+     "fn": "lower_until_contact",
+     "args": {
+      "max_dist": 0.15
+     },
+     "out": {
+      "contact": true,
+      "travelled": 0.1047
+     },
+     "gt": {
+      "sim_t": 17.62,
+      "obj": [
+       0.415,
+       -0.189,
+       0.769
+      ],
+      "obj_tilt": 25.5,
+      "palm": [
+       0.401,
+       -0.214,
+       0.752
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435219.046,
+     "fn": "release_object",
+     "args": "can",
+     "out": {
+      "touching": false
+     },
+     "gt": {
+      "sim_t": 22.82,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.349,
+       -0.225,
+       0.829
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435219.346,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 24.32,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435219.356,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4076,
+       -0.1817,
+       0.7562
+      ],
+      "top": [
+       0.4077,
+       -0.1818,
+       0.8162
+      ],
+      "axis": [
+       0.002,
+       -0.0014,
+       1.0
+      ],
+      "yaw": 1.7120277544894786,
+      "tilt_deg": 0.14003146256465338,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 24.32,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435219.783,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 75.0,
+      "ik_err": 0.00940679315146859,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 24.32,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435219.783,
+     "fn": "log",
+     "args": "attempt 1: can at [0.408, -0.182, 0.756], approach 75 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 24.32,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435219.861,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 25.02,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.079,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.358,
+       -0.291,
+       0.756
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0084
+     },
+     "gt": {
+      "sim_t": 26.72,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.359,
+       -0.29,
+       0.764
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.088,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 26.72,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.359,
+       -0.29,
+       0.764
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.089,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 26.72,
+      "obj": [
+       0.404,
+       -0.18,
+       0.76
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.359,
+       -0.29,
+       0.764
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.421,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.384,
+       -0.194,
+       0.756
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.001
+     },
+     "gt": {
+      "sim_t": 28.22,
+      "obj": [
+       0.405,
+       -0.179,
+       0.76
+      ],
+      "obj_tilt": 0.8,
+      "palm": [
+       0.382,
+       -0.199,
+       0.758
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435220.552,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 28.92,
+      "obj": [
+       0.398,
+       -0.171,
+       0.761
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.384,
+       -0.197,
+       0.758
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435220.688,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 29.62,
+      "obj": [
+       0.397,
+       -0.17,
+       0.763
+      ],
+      "obj_tilt": 7.0,
+      "palm": [
+       0.384,
+       -0.196,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435220.726,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 29.82,
+      "obj": [
+       0.397,
+       -0.17,
+       0.764
+      ],
+      "obj_tilt": 7.8,
+      "palm": [
+       0.384,
+       -0.196,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435221.071,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.384,
+       -0.194,
+       0.856
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0019
+     },
+     "gt": {
+      "sim_t": 31.32,
+      "obj": [
+       0.394,
+       -0.168,
+       0.859
+      ],
+      "obj_tilt": 14.5,
+      "palm": [
+       0.382,
+       -0.195,
+       0.85
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435221.119,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 31.62,
+      "obj": [
+       0.394,
+       -0.168,
+       0.86
+      ],
+      "obj_tilt": 15.7,
+      "palm": [
+       0.382,
+       -0.195,
+       0.85
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435222.307,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.384,
+       -0.194,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": false,
+      "err": 0.013
+     },
+     "gt": {
+      "sim_t": 33.12,
+      "obj": [
+       0.396,
+       -0.168,
+       0.924
+      ],
+      "obj_tilt": 22.5,
+      "palm": [
+       0.386,
+       -0.195,
+       0.912
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435223.88,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0078
+     },
+     "gt": {
+      "sim_t": 34.92,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.8,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435223.944,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 35.22,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.9,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435223.944,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": false,
+      "offset_err_mm": null,
+      "tilt_deg": null
+     },
+     "gt": {
+      "sim_t": 35.22,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.9,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435223.945,
+     "fn": "log",
+     "args": "in hand: {'seen': False, 'offset_err_mm': None, 'tilt_deg': None}",
+     "out": null,
+     "gt": {
+      "sim_t": 35.22,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.9,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435314.919,
+     "fn": "plan_place",
+     "args": {
+      "spot": null
+     },
+     "out": {
+      "spot": [
+       0.413,
+       0.131
+      ],
+      "upright_correction": 1.0,
+      "planned_tilt_deg": 0.0
+     },
+     "gt": {
+      "sim_t": 35.22,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.9,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435314.921,
+     "fn": "log",
+     "args": "placing at [0.413, 0.131]",
+     "out": null,
+     "gt": {
+      "sim_t": 35.22,
+      "obj": [
+       0.429,
+       -0.134,
+       0.932
+      ],
+      "obj_tilt": 25.9,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435315.65,
+     "fn": "approach_place",
+     "args": null,
+     "out": {
+      "ok": true
+     },
+     "gt": {
+      "sim_t": 39.22,
+      "obj": [
+       0.388,
+       0.134,
+       0.851
+      ],
+      "obj_tilt": 28.4,
+      "palm": [
+       0.397,
+       0.106,
+       0.834
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435316.243,
+     "fn": "lower_until_contact",
+     "args": {
+      "max_dist": 0.12
+     },
+     "out": {
+      "contact": true,
+      "travelled": 0.0679
+     },
+     "gt": {
+      "sim_t": 41.22,
+      "obj": [
+       0.386,
+       0.133,
+       0.786
+      ],
+      "obj_tilt": 29.5,
+      "palm": [
+       0.396,
+       0.105,
+       0.769
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435318.156,
+     "fn": "release_object",
+     "args": "can",
+     "out": {
+      "touching": false
+     },
+     "gt": {
+      "sim_t": 46.42,
+      "obj": [
+       0.398,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 0.1,
+      "palm": [
+       0.367,
+       0.062,
+       0.851
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.432,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 50.12,
+      "obj": [
+       0.399,
+       0.142,
+       0.765
+      ],
+      "obj_tilt": 0.7,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.76,
+     "fn": "go_home",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.77,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3808,
+       0.1075,
+       0.7015
+      ],
+      "yaw": 0.09480146394250381,
+      "tilt_deg": 0.25759780447518416,
+      "normal": [
+       0.0031,
+       0.0032,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7014946481409691,
+      "handles": {
+       "left": [
+        0.2923,
+        0.2482,
+        0.7798
+       ],
+       "right": [
+        0.3204,
+        -0.0469,
+        0.7807
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.779,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4001,
+       0.1417,
+       0.7619
+      ],
+      "top": [
+       0.3991,
+       0.1412,
+       0.8219
+      ],
+      "axis": [
+       -0.0164,
+       -0.0098,
+       0.9998
+      ],
+      "yaw": 2.129768909527158,
+      "tilt_deg": 1.092595358215047,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.779,
+     "fn": "on_tray",
+     "args": "can",
+     "out": {
+      "ok": true,
+      "inside": true,
+      "upright": true,
+      "on_surface": true
+     },
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.779,
+     "fn": "log",
+     "args": "can is on the tray",
+     "out": null,
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.789,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3808,
+       0.1075,
+       0.7015
+      ],
+      "yaw": 0.09480146394250381,
+      "tilt_deg": 0.25759780447518416,
+      "normal": [
+       0.0031,
+       0.0032,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7014946481409691,
+      "handles": {
+       "left": [
+        0.2923,
+        0.2482,
+        0.7798
+       ],
+       "right": [
+        0.3204,
+        -0.0469,
+        0.7807
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435320.839,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.735,
+        0.41,
+        0.783
+       ],
+       "half": [
+        0.06,
+        0.045,
+        0.083
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.745,
+        -0.19,
+        0.774
+       ],
+       "half": [
+        0.05,
+        0.045,
+        0.074
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.74,
+        -0.035,
+        0.758
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.058
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435321.014,
+     "fn": "plan_tray_grasp",
+     "args": null,
+     "out": {
+      "ik_err": 0.0049
+     },
+     "gt": {
+      "sim_t": 52.62,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435321.268,
+     "fn": "go_ready_both",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 54.62,
+      "obj": [
+       0.399,
+       0.14,
+       0.765
+      ],
+      "obj_tilt": 1.3,
+      "palm": [
+       0.22,
+       -0.281,
+       0.92
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435321.325,
+     "fn": "set_hand",
+     "args": {
+      "posture": "open",
+      "side": "both"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 55.12,
+      "obj": [
+       0.399,
+       0.14,
+       0.765
+      ],
+      "obj_tilt": 1.4,
+      "palm": [
+       0.22,
+       -0.28,
+       0.92
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435323.908,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.272,
+       0.327,
+       0.843
+      ],
+      "right": [
+       0.315,
+       -0.128,
+       0.844
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.003,
+       "right": 0.0043
+      }
+     },
+     "gt": {
+      "sim_t": 57.22,
+      "obj": [
+       0.399,
+       0.142,
+       0.765
+      ],
+      "obj_tilt": 1.4,
+      "palm": [
+       0.315,
+       -0.128,
+       0.839
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435324.205,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.272,
+       0.327,
+       0.783
+      ],
+      "right": [
+       0.315,
+       -0.128,
+       0.784
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0019,
+       "right": 0.0002
+      }
+     },
+     "gt": {
+      "sim_t": 58.52,
+      "obj": [
+       0.4,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.315,
+       -0.127,
+       0.784
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435324.505,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.274,
+       0.302,
+       0.783
+      ],
+      "right": [
+       0.313,
+       -0.103,
+       0.784
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0012,
+       "right": 0.0015
+      }
+     },
+     "gt": {
+      "sim_t": 59.82,
+      "obj": [
+       0.398,
+       0.139,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.313,
+       -0.104,
+       0.784
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435324.569,
+     "fn": "set_hand",
+     "args": {
+      "posture": "handle_open",
+      "side": "both"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 60.32,
+      "obj": [
+       0.397,
+       0.142,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.313,
+       -0.104,
+       0.784
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435324.948,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.278,
+       0.257,
+       0.783
+      ],
+      "right": [
+       0.308,
+       -0.058,
+       0.784
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0003,
+       "right": 0.0004
+      }
+     },
+     "gt": {
+      "sim_t": 61.82,
+      "obj": [
+       0.397,
+       0.141,
+       0.765
+      ],
+      "obj_tilt": 1.6,
+      "palm": [
+       0.309,
+       -0.059,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.153,
+     "fn": "set_hand",
+     "args": {
+      "posture": "handle_thumb",
+      "side": "both"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 62.82,
+      "obj": [
+       0.4,
+       0.14,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.309,
+       -0.059,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.766,
+     "fn": "set_hand",
+     "args": {
+      "posture": "handle_grip",
+      "side": "both"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 64.42,
+      "obj": [
+       0.398,
+       0.14,
+       0.766
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.309,
+       -0.058,
+       0.786
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.898,
+     "fn": "handles_grasped",
+     "args": null,
+     "out": {
+      "left": true,
+      "right": true
+     },
+     "gt": {
+      "sim_t": 64.72,
+      "obj": [
+       0.397,
+       0.143,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.308,
+       -0.058,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.914,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3796,
+       0.1087,
+       0.6986
+      ],
+      "yaw": 0.09333407119727703,
+      "tilt_deg": 0.21453292312675903,
+      "normal": [
+       -0.0006,
+       -0.0037,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6986495064267003,
+      "handles": {
+       "left": [
+        0.2911,
+        0.249,
+        0.7776
+       ],
+       "right": [
+        0.3187,
+        -0.0461,
+        0.7765
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 64.72,
+      "obj": [
+       0.397,
+       0.143,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.308,
+       -0.058,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.914,
+     "fn": "grip_handles",
+     "args": null,
+     "out": {
+      "ok": true
+     },
+     "gt": {
+      "sim_t": 64.72,
+      "obj": [
+       0.397,
+       0.143,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.308,
+       -0.058,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435325.927,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3796,
+       0.1087,
+       0.6986
+      ],
+      "yaw": 0.09306175570573304,
+      "normal": [
+       0.0094,
+       0.0229,
+       0.9997
+      ],
+      "tilt_deg": 1.4174250213023885,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6986495064267003,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2919,
+        0.251,
+        0.7747
+       ],
+       "right": [
+        0.3195,
+        -0.044,
+        0.7812
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 64.72,
+      "obj": [
+       0.397,
+       0.143,
+       0.765
+      ],
+      "obj_tilt": 1.5,
+      "palm": [
+       0.308,
+       -0.058,
+       0.785
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.133,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.278,
+       0.257,
+       0.823
+      ],
+      "right": [
+       0.308,
+       -0.058,
+       0.824
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0078,
+       "right": 0.009
+      }
+     },
+     "gt": {
+      "sim_t": 66.52,
+      "obj": [
+       0.387,
+       0.143,
+       0.777
+      ],
+      "obj_tilt": 4.2,
+      "palm": [
+       0.303,
+       -0.057,
+       0.805
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.387,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3663,
+       0.1098,
+       0.7127
+      ],
+      "yaw": 0.10250313944618848,
+      "normal": [
+       0.0848,
+       -0.0037,
+       0.9964
+      ],
+      "tilt_deg": 4.867713247147479,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7126863925475745,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2836,
+        0.2493,
+        0.799
+       ],
+       "right": [
+        0.3136,
+        -0.0455,
+        0.7954
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 67.02,
+      "obj": [
+       0.387,
+       0.143,
+       0.777
+      ],
+      "obj_tilt": 4.9,
+      "palm": [
+       0.303,
+       -0.056,
+       0.806
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435329.068,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.278,
+       0.257,
+       0.813
+      ],
+      "right": [
+       0.308,
+       -0.059,
+       0.817
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0012,
+       "right": 0.0004
+      }
+     },
+     "gt": {
+      "sim_t": 68.32,
+      "obj": [
+       0.386,
+       0.143,
+       0.776
+      ],
+      "obj_tilt": 3.7,
+      "palm": [
+       0.302,
+       -0.058,
+       0.803
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435329.276,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.368,
+       0.1081,
+       0.7112
+      ],
+      "yaw": 0.1043404029845503,
+      "normal": [
+       0.0487,
+       0.0034,
+       0.9988
+      ],
+      "tilt_deg": 2.7992540833008426,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7111882068056489,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2819,
+        0.2479,
+        0.7935
+       ],
+       "right": [
+        0.3128,
+        -0.0469,
+        0.793
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 68.82,
+      "obj": [
+       0.385,
+       0.142,
+       0.775
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.302,
+       -0.058,
+       0.803
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435331.206,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.278,
+       0.257,
+       0.842
+      ],
+      "right": [
+       0.308,
+       -0.059,
+       0.844
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0113,
+       "right": 0.0129
+      }
+     },
+     "gt": {
+      "sim_t": 70.12,
+      "obj": [
+       0.384,
+       0.142,
+       0.786
+      ],
+      "obj_tilt": 6.1,
+      "palm": [
+       0.302,
+       -0.058,
+       0.817
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435331.408,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3644,
+       0.1081,
+       0.7229
+      ],
+      "yaw": 0.1070214927712748,
+      "normal": [
+       0.0982,
+       0.0183,
+       0.995
+      ],
+      "tilt_deg": 5.732257155439883,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7228631993289553,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2819,
+        0.2489,
+        0.8073
+       ],
+       "right": [
+        0.3138,
+        -0.0458,
+        0.8096
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 70.62,
+      "obj": [
+       0.383,
+       0.143,
+       0.786
+      ],
+      "obj_tilt": 5.8,
+      "palm": [
+       0.302,
+       -0.058,
+       0.817
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435332.003,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.277,
+       0.257,
+       0.832
+      ],
+      "right": [
+       0.308,
+       -0.059,
+       0.83
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0003,
+       "right": 0.0006
+      }
+     },
+     "gt": {
+      "sim_t": 71.92,
+      "obj": [
+       0.386,
+       0.142,
+       0.794
+      ],
+      "obj_tilt": 1.3,
+      "palm": [
+       0.303,
+       -0.059,
+       0.816
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435332.2,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3722,
+       0.1091,
+       0.7302
+      ],
+      "yaw": 0.10837707798001506,
+      "normal": [
+       0.0228,
+       0.0034,
+       0.9997
+      ],
+      "tilt_deg": 1.3230799456003972,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7302262104137158,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2834,
+        0.2486,
+        0.8103
+       ],
+       "right": [
+        0.3155,
+        -0.0461,
+        0.8106
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 72.42,
+      "obj": [
+       0.385,
+       0.143,
+       0.794
+      ],
+      "obj_tilt": 1.3,
+      "palm": [
+       0.303,
+       -0.059,
+       0.816
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435333.631,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.277,
+       0.257,
+       0.841
+      ],
+      "right": [
+       0.308,
+       -0.059,
+       0.839
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0094,
+       "right": 0.0106
+      }
+     },
+     "gt": {
+      "sim_t": 73.72,
+      "obj": [
+       0.384,
+       0.142,
+       0.789
+      ],
+      "obj_tilt": 3.6,
+      "palm": [
+       0.303,
+       -0.059,
+       0.814
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435333.858,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3691,
+       0.1088,
+       0.7262
+      ],
+      "yaw": 0.10965469909318785,
+      "normal": [
+       0.0586,
+       -0.002,
+       0.9983
+      ],
+      "tilt_deg": 3.3593437082270503,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7261601411644873,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2832,
+        0.2478,
+        0.8101
+       ],
+       "right": [
+        0.3155,
+        -0.0468,
+        0.8076
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 74.22,
+      "obj": [
+       0.383,
+       0.142,
+       0.789
+      ],
+      "obj_tilt": 3.4,
+      "palm": [
+       0.303,
+       -0.059,
+       0.814
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435334.455,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.277,
+       0.257,
+       0.83
+      ],
+      "right": [
+       0.308,
+       -0.059,
+       0.829
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0011,
+       "right": 0.0004
+      }
+     },
+     "gt": {
+      "sim_t": 75.52,
+      "obj": [
+       0.384,
+       0.142,
+       0.791
+      ],
+      "obj_tilt": 2.2,
+      "palm": [
+       0.303,
+       -0.059,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435334.639,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3715,
+       0.1087,
+       0.7287
+      ],
+      "yaw": 0.11115395944004332,
+      "normal": [
+       0.0376,
+       -0.0078,
+       0.9993
+      ],
+      "tilt_deg": 2.200972024514743,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7286752144314852,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2836,
+        0.2471,
+        0.8116
+       ],
+       "right": [
+        0.3164,
+        -0.0475,
+        0.8081
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 76.02,
+      "obj": [
+       0.384,
+       0.142,
+       0.791
+      ],
+      "obj_tilt": 2.3,
+      "palm": [
+       0.303,
+       -0.059,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435336.25,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.277,
+       0.257,
+       0.841
+      ],
+      "right": [
+       0.307,
+       -0.059,
+       0.839
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0096,
+       "right": 0.0109
+      }
+     },
+     "gt": {
+      "sim_t": 77.32,
+      "obj": [
+       0.383,
+       0.142,
+       0.788
+      ],
+      "obj_tilt": 4.5,
+      "palm": [
+       0.303,
+       -0.059,
+       0.814
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435336.43,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3682,
+       0.1088,
+       0.7257
+      ],
+      "yaw": 0.11216696002411894,
+      "normal": [
+       0.0729,
+       -0.0099,
+       0.9973
+      ],
+      "tilt_deg": 4.219378396558379,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7256523968033627,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2832,
+        0.2469,
+        0.812
+       ],
+       "right": [
+        0.316,
+        -0.0477,
+        0.8066
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 77.82,
+      "obj": [
+       0.382,
+       0.142,
+       0.788
+      ],
+      "obj_tilt": 4.1,
+      "palm": [
+       0.303,
+       -0.059,
+       0.814
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435336.998,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.277,
+       0.257,
+       0.829
+      ],
+      "right": [
+       0.307,
+       -0.06,
+       0.831
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0011,
+       "right": 0.0004
+      }
+     },
+     "gt": {
+      "sim_t": 79.12,
+      "obj": [
+       0.383,
+       0.142,
+       0.793
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.303,
+       -0.06,
+       0.816
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435337.215,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3732,
+       0.1082,
+       0.7306
+      ],
+      "yaw": 0.11346147086789156,
+      "normal": [
+       0.026,
+       -0.0032,
+       0.9997
+      ],
+      "tilt_deg": 1.5015446129766905,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7306491862282398,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.284,
+        0.2467,
+        0.8119
+       ],
+       "right": [
+        0.3175,
+        -0.0478,
+        0.8101
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 79.62,
+      "obj": [
+       0.383,
+       0.142,
+       0.793
+      ],
+      "obj_tilt": 1.3,
+      "palm": [
+       0.303,
+       -0.06,
+       0.816
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435338.712,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.276,
+       0.257,
+       0.838
+      ],
+      "right": [
+       0.307,
+       -0.06,
+       0.838
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0086,
+       "right": 0.0098
+      }
+     },
+     "gt": {
+      "sim_t": 80.92,
+      "obj": [
+       0.382,
+       0.142,
+       0.79
+      ],
+      "obj_tilt": 2.7,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435338.898,
+     "fn": "handles_grasped",
+     "args": null,
+     "out": {
+      "left": true,
+      "right": true
+     },
+     "gt": {
+      "sim_t": 81.42,
+      "obj": [
+       0.382,
+       0.142,
+       0.789
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435338.898,
+     "fn": "lift_tray",
+     "args": {
+      "height": 0.04
+     },
+     "out": {
+      "ok": true,
+      "rose": 0.032,
+      "commanded": 0.0939,
+      "tilt": 1.5
+     },
+     "gt": {
+      "sim_t": 81.42,
+      "obj": [
+       0.382,
+       0.142,
+       0.789
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435338.91,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3704,
+       0.1081,
+       0.7271
+      ],
+      "yaw": 0.11327168011808696,
+      "normal": [
+       0.0484,
+       0.0084,
+       0.9988
+      ],
+      "tilt_deg": 2.8158970882977634,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7270719993916543,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.283,
+        0.2475,
+        0.8087
+       ],
+       "right": [
+        0.3165,
+        -0.047,
+        0.8096
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 81.42,
+      "obj": [
+       0.382,
+       0.142,
+       0.789
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435339.507,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.276,
+       0.257,
+       0.83
+      ],
+      "right": [
+       0.307,
+       -0.06,
+       0.828
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0002,
+       "right": 0.0006
+      }
+     },
+     "gt": {
+      "sim_t": 82.72,
+      "obj": [
+       0.382,
+       0.142,
+       0.792
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435339.693,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3728,
+       0.1084,
+       0.7297
+      ],
+      "yaw": 0.11340123553048412,
+      "normal": [
+       0.0272,
+       0.0004,
+       0.9996
+      ],
+      "tilt_deg": 1.5572237749026905,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7297451097078944,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2836,
+        0.2472,
+        0.8106
+       ],
+       "right": [
+        0.3172,
+        -0.0473,
+        0.8099
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 83.22,
+      "obj": [
+       0.383,
+       0.142,
+       0.792
+      ],
+      "obj_tilt": 1.6,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435340.267,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.276,
+       0.257,
+       0.83
+      ],
+      "right": [
+       0.307,
+       -0.06,
+       0.829
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0004,
+       "right": 0.0004
+      }
+     },
+     "gt": {
+      "sim_t": 84.52,
+      "obj": [
+       0.382,
+       0.142,
+       0.793
+      ],
+      "obj_tilt": 1.2,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435340.452,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3728,
+       0.1083,
+       0.7299
+      ],
+      "yaw": 0.1137248829202712,
+      "normal": [
+       0.0204,
+       -0.0106,
+       0.9997
+      ],
+      "tilt_deg": 1.3153544976382339,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7298501241682931,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.2831,
+        0.2462,
+        0.8117
+       ],
+       "right": [
+        0.3167,
+        -0.0482,
+        0.8079
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 85.02,
+      "obj": [
+       0.382,
+       0.141,
+       0.793
+      ],
+      "obj_tilt": 1.4,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435340.452,
+     "fn": "level_tray",
+     "args": null,
+     "out": {
+      "before": 1.5572237749026905,
+      "after": 1.32
+     },
+     "gt": {
+      "sim_t": 85.02,
+      "obj": [
+       0.382,
+       0.141,
+       0.793
+      ],
+      "obj_tilt": 1.4,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435340.452,
+     "fn": "log",
+     "args": "tray tilt after levelling: 1.3153544976382339",
+     "out": null,
+     "gt": {
+      "sim_t": 85.02,
+      "obj": [
+       0.382,
+       0.141,
+       0.793
+      ],
+      "obj_tilt": 1.4,
+      "palm": [
+       0.303,
+       -0.06,
+       0.815
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435344.782,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.296,
+       0.148,
+       0.895
+      ],
+      "right": [
+       0.327,
+       -0.169,
+       0.894
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0188,
+       "right": 0.0195
+      }
+     },
+     "gt": {
+      "sim_t": 87.82,
+      "obj": [
+       0.404,
+       0.034,
+       0.832
+      ],
+      "obj_tilt": 4.6,
+      "palm": [
+       0.326,
+       -0.167,
+       0.859
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435346.708,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.3,
+       0.148,
+       0.902
+      ],
+      "right": [
+       0.331,
+       -0.169,
+       0.899
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0209,
+       "right": 0.0215
+      }
+     },
+     "gt": {
+      "sim_t": 89.62,
+      "obj": [
+       0.407,
+       0.033,
+       0.83
+      ],
+      "obj_tilt": 8.4,
+      "palm": [
+       0.33,
+       -0.168,
+       0.863
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435348.683,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.306,
+       0.149,
+       0.907
+      ],
+      "right": [
+       0.337,
+       -0.169,
+       0.904
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.023,
+       "right": 0.0236
+      }
+     },
+     "gt": {
+      "sim_t": 91.42,
+      "obj": [
+       0.41,
+       0.033,
+       0.826
+      ],
+      "obj_tilt": 12.3,
+      "palm": [
+       0.336,
+       -0.168,
+       0.865
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435350.755,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.313,
+       0.15,
+       0.912
+      ],
+      "right": [
+       0.343,
+       -0.169,
+       0.909
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.0254,
+       "right": 0.026
+      }
+     },
+     "gt": {
+      "sim_t": 93.22,
+      "obj": [
+       0.414,
+       0.034,
+       0.822
+      ],
+      "obj_tilt": 16.8,
+      "palm": [
+       0.343,
+       -0.167,
+       0.867
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435350.941,
+     "fn": "move_tray_to",
+     "args": {
+      "pos": [
+       0.393,
+       0.0,
+       0.795
+      ]
+     },
+     "out": {
+      "ok": false
+     },
+     "gt": {
+      "sim_t": 93.72,
+      "obj": [
+       0.414,
+       0.033,
+       0.822
+      ],
+      "obj_tilt": 16.6,
+      "palm": [
+       0.343,
+       -0.167,
+       0.867
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435350.957,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3891,
+       -0.0004,
+       0.7647
+      ],
+      "yaw": 0.11054006372938667,
+      "normal": [
+       0.2873,
+       0.0112,
+       0.9578
+      ],
+      "tilt_deg": 16.71000989234172,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7647384316713001,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.3247,
+        0.1399,
+        0.8644
+       ],
+       "right": [
+        0.3557,
+        -0.1548,
+        0.8585
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 93.72,
+      "obj": [
+       0.414,
+       0.033,
+       0.822
+      ],
+      "obj_tilt": 16.6,
+      "palm": [
+       0.343,
+       -0.167,
+       0.867
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435352.846,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.317,
+       0.15,
+       0.885
+      ],
+      "right": [
+       0.347,
+       -0.169,
+       0.885
+      ]
+     },
+     "out": {
+      "ok": false,
+      "err": {
+       "left": 0.016,
+       "right": 0.0162
+      }
+     },
+     "gt": {
+      "sim_t": 95.02,
+      "obj": [
+       0.423,
+       0.034,
+       0.825
+      ],
+      "obj_tilt": 4.4,
+      "palm": [
+       0.345,
+       -0.167,
+       0.853
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.034,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4112,
+       0.0009,
+       0.7635
+      ],
+      "yaw": 0.10806653390634942,
+      "normal": [
+       0.0758,
+       0.0048,
+       0.9971
+      ],
+      "tilt_deg": 4.355197187101316,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7635370409711388,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.3269,
+        0.1406,
+        0.848
+       ],
+       "right": [
+        0.3588,
+        -0.1541,
+        0.847
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 95.52,
+      "obj": [
+       0.423,
+       0.034,
+       0.825
+      ],
+      "obj_tilt": 4.4,
+      "palm": [
+       0.345,
+       -0.167,
+       0.853
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.62,
+     "fn": "move_palms",
+     "args": {
+      "left": [
+       0.319,
+       0.151,
+       0.869
+      ],
+      "right": [
+       0.349,
+       -0.169,
+       0.87
+      ]
+     },
+     "out": {
+      "ok": true,
+      "err": {
+       "left": 0.0003,
+       "right": 0.0003
+      }
+     },
+     "gt": {
+      "sim_t": 96.82,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.853
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.807,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4164,
+       0.0014,
+       0.7686
+      ],
+      "yaw": 0.10740959183393368,
+      "normal": [
+       0.0169,
+       0.0007,
+       0.9999
+      ],
+      "tilt_deg": 0.969393184619888,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7686102726851396,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.3273,
+        0.1408,
+        0.8485
+       ],
+       "right": [
+        0.3591,
+        -0.1539,
+        0.8482
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.808,
+     "fn": "level_tray",
+     "args": null,
+     "out": {
+      "before": 4.355197187101316,
+      "after": 0.97
+     },
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.82,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4164,
+       0.0014,
+       0.7686
+      ],
+      "yaw": 0.10740959183393368,
+      "normal": [
+       0.0169,
+       0.0007,
+       0.9999
+      ],
+      "tilt_deg": 0.969393184619888,
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7686102726851396,
+      "source": "hands+can_axis",
+      "handles": {
+       "left": [
+        0.3273,
+        0.1408,
+        0.8485
+       ],
+       "right": [
+        0.3591,
+        -0.1539,
+        0.8482
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.83,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.429,
+       0.0349,
+       0.8275
+      ],
+      "top": [
+       0.43,
+       0.0349,
+       0.8875
+      ],
+      "axis": [
+       0.0169,
+       0.0007,
+       0.9999
+      ],
+      "yaw": 1.889914150207776,
+      "tilt_deg": 0.969393184619888,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.83,
+     "fn": "on_tray",
+     "args": "can",
+     "out": {
+      "ok": true,
+      "inside": true,
+      "upright": true,
+      "on_surface": true
+     },
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435353.83,
+     "fn": "log",
+     "args": "done: tray in the carry pose, tilt 0.969393184619888",
+     "out": null,
+     "gt": {
+      "sim_t": 97.32,
+      "obj": [
+       0.425,
+       0.035,
+       0.831
+      ],
+      "obj_tilt": 1.0,
+      "palm": [
+       0.345,
+       -0.166,
+       0.854
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.4219138566775575,
+     -0.2403934225326666
+    ],
+    "tray": [
+     0.42474905631605125,
+     0.0843834278036189
+    ],
+    "tray_yaw": -0.14529646888608708,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.48369895154656806,
+       0.4617340008140115
+      ],
+      "yaw": 2.0049582971683764,
+      "size": [
+       0.03893550758579156,
+       0.05123624844701128
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.5519068909045837,
+       -0.4098922509163687
+      ],
+      "yaw": 1.779978312500691,
+      "size": [
+       0.03020269905403888,
+       0.03829016978547013
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6627592394751418,
+       -0.3165612344081076
+      ],
+      "yaw": 1.8570843610981784,
+      "size": [
+       0.03221271797589016,
+       0.04306785897635231
+      ],
+      "tag": 5
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.3118867525159195,
+       -0.3213632116505205
+      ],
+      "yaw": 1.17856327674623,
+      "size": [
+       0.03380378966888454,
+       0.025042942426768924,
+       0.0696981691055544
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7318525580276658,
+       0.1430659760010089
+      ],
+      "yaw": 0.9255909852865214,
+      "size": [
+       0.0390441141130011,
+       0.056991132005388495
+      ],
+      "tag": 4
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.01747200420539578,
+       -0.08239277607094034
+      ],
+      "size": [
+       0.027303995440190264,
+       0.03833202653947351
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       -0.017704475144285272,
+       0.13401072012261048
+      ],
+      "size": [
+       0.028128639069305142,
+       0.043916210302674036
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [45])",
+   "sim_time": 3.0,
+   "wall": 1.7,
+   "success": false,
+   "tilt": 0.1,
+   "obj_in_tray": [
+    0.044,
+    -0.322,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.425,
+    0.084,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 0.1,
+   "carry_err": 0.1275,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.463,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.485,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4298,
+       0.0862,
+       0.7008
+      ],
+      "yaw": -0.1440810938243288,
+      "tilt_deg": 0.23840147936880976,
+      "normal": [
+       0.0037,
+       0.002,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7008161137689166,
+      "handles": {
+       "left": [
+        0.3772,
+        0.2438,
+        0.7792
+       ],
+       "right": [
+        0.3346,
+        -0.0495,
+        0.7799
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.616,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.32,
+        -0.295,
+        0.765
+       ],
+       "half": [
+        0.045,
+        0.03,
+        0.065
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.425,
+        -0.0,
+        0.744
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.043
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.43,
+        0.215,
+        0.75
+       ],
+       "half": [
+        0.035,
+        0.03,
+        0.049
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.545,
+        -0.4,
+        0.741
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.041
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.66,
+        -0.315,
+        0.746
+       ],
+       "half": [
+        0.045,
+        0.04,
+        0.046
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.725,
+        0.145,
+        0.76
+       ],
+       "half": [
+        0.05,
+        0.05,
+        0.06
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.617,
+     "fn": "log",
+     "args": "6 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.628,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4257,
+       -0.2427,
+       0.7558
+      ],
+      "top": [
+       0.4257,
+       -0.2429,
+       0.8158
+      ],
+      "axis": [
+       -0.0004,
+       -0.0031,
+       1.0
+      ],
+      "yaw": 1.5712767946444484,
+      "tilt_deg": 0.18061098950087873,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.673,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       45
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.673,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [45])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.422,
+       -0.24,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.4256616817430418,
+     -0.2220833175228739
+    ],
+    "tray": [
+     0.393031828028015,
+     0.09363239355047626
+    ],
+    "tray_yaw": 0.09469899939312335,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.6615533962143576,
+       0.3212994302074432
+      ],
+      "yaw": 0.38174108661412864,
+      "size": [
+       0.02853689330845987,
+       0.03742669772687167
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.3740003775269771,
+       -0.4321320996278304
+      ],
+      "yaw": 2.325421043974191,
+      "size": [
+       0.032254481026306195,
+       0.049391059518176864
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7875218371326536,
+       0.46120403970550505
+      ],
+      "yaw": 1.7671872558251547,
+      "size": [
+       0.03768569862089098,
+       0.07280877071432798
+      ],
+      "tag": 4
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6800265555557625,
+       -0.3436417031607495
+      ],
+      "yaw": -0.9671435183519335,
+      "size": [
+       0.03176927297622166,
+       0.06142592504234986
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7604383413011557,
+       -0.15703546253230738
+      ],
+      "yaw": 0.35856759627401624,
+      "size": [
+       0.03820823044834519,
+       0.08735780273402428
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.02072511900526777,
+       -0.15463436416388562
+      ],
+      "size": [
+       0.02770463099062203,
+       0.03417910832643029
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45])",
+   "sim_time": 25.3,
+   "wall": 9.7,
+   "success": false,
+   "tilt": 0.4,
+   "obj_in_tray": [
+    0.004,
+    -0.296,
+    0.058
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.392,
+    0.094,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 0.4,
+   "carry_err": 0.1304,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.555,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.623,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3968,
+       0.0955,
+       0.7015
+      ],
+      "yaw": 0.0958464183989958,
+      "tilt_deg": 0.20690523627491567,
+      "normal": [
+       0.0032,
+       0.0018,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7015245087853874,
+      "handles": {
+       "left": [
+        0.3082,
+        0.236,
+        0.7801
+       ],
+       "right": [
+        0.3366,
+        -0.059,
+        0.7805
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.823,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.43,
+        -0.06,
+        0.741
+       ],
+       "half": [
+        0.035,
+        0.035,
+        0.039
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.655,
+        0.32,
+        0.74
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.04
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.67,
+        -0.34,
+        0.764
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.064
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.755,
+        -0.155,
+        0.789
+       ],
+       "half": [
+        0.05,
+        0.05,
+        0.089
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.823,
+     "fn": "log",
+     "args": "4 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.842,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4299,
+       -0.2248,
+       0.7554
+      ],
+      "top": [
+       0.4299,
+       -0.2247,
+       0.8154
+      ],
+      "axis": [
+       0.0003,
+       0.0021,
+       1.0
+      ],
+      "yaw": 1.5713975716180018,
+      "tilt_deg": 0.11956417719847826,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.74,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.00728119786064984,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.74,
+     "fn": "log",
+     "args": "attempt 0: can at [0.43, -0.225, 0.755], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.821,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.027,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.354,
+       -0.317,
+       0.755
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0065
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.354,
+       -0.316,
+       0.761
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.041,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.354,
+       -0.316,
+       0.761
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.041,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.426,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.354,
+       -0.316,
+       0.761
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.345,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.404,
+       -0.23,
+       0.755
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0013
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.427,
+       -0.221,
+       0.76
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.401,
+       -0.236,
+       0.757
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.463,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.423,
+       -0.214,
+       0.762
+      ],
+      "obj_tilt": 3.1,
+      "palm": [
+       0.402,
+       -0.234,
+       0.758
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.59,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.423,
+       -0.213,
+       0.763
+      ],
+      "obj_tilt": 6.8,
+      "palm": [
+       0.403,
+       -0.233,
+       0.757
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.629,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.422,
+       -0.212,
+       0.764
+      ],
+      "obj_tilt": 7.4,
+      "palm": [
+       0.403,
+       -0.233,
+       0.757
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.975,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.404,
+       -0.23,
+       0.855
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.002
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.42,
+       -0.21,
+       0.858
+      ],
+      "obj_tilt": 13.3,
+      "palm": [
+       0.402,
+       -0.231,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.022,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.42,
+       -0.209,
+       0.858
+      ],
+      "obj_tilt": 14.3,
+      "palm": [
+       0.402,
+       -0.231,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.922,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.403,
+       -0.231,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0092
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.422,
+       -0.209,
+       0.927
+      ],
+      "obj_tilt": 20.2,
+      "palm": [
+       0.404,
+       -0.231,
+       0.916
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.557,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0067
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.437,
+       -0.138,
+       0.932
+      ],
+      "obj_tilt": 23.5,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.62,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.423,
+       -0.1321,
+       0.9418
+      ],
+      "top": [
+       0.4431,
+       -0.1463,
+       0.9965
+      ],
+      "axis": [
+       0.3352,
+       -0.2358,
+       0.9122
+      ],
+      "yaw": 1.6480479814262696,
+      "tilt_deg": 24.19034744204661,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.138,
+       0.932
+      ],
+      "obj_tilt": 23.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.621,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": true,
+      "offset_err_mm": 38.2,
+      "tilt_deg": 24.2
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.138,
+       0.932
+      ],
+      "obj_tilt": 23.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.621,
+     "fn": "log",
+     "args": "can held badly ({'seen': True, 'offset_err_mm': 38.2, 'tilt_deg': 24.2}), putting it back and trying again",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.138,
+       0.932
+      ],
+      "obj_tilt": 23.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.107,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.404,
+       -0.23,
+       0.855
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.001
+     },
+     "gt": {
+      "sim_t": 14.7,
+      "obj": [
+       0.417,
+       -0.206,
+       0.867
+      ],
+      "obj_tilt": 24.1,
+      "palm": [
+       0.402,
+       -0.23,
+       0.852
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.967,
+     "fn": "lower_until_contact",
+     "args": {
+      "max_dist": 0.15
+     },
+     "out": {
+      "contact": true,
+      "travelled": 0.1041
+     },
+     "gt": {
+      "sim_t": 17.61,
+      "obj": [
+       0.416,
+       -0.203,
+       0.768
+      ],
+      "obj_tilt": 25.6,
+      "palm": [
+       0.402,
+       -0.229,
+       0.752
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435219.82,
+     "fn": "release_object",
+     "args": "can",
+     "out": {
+      "touching": false
+     },
+     "gt": {
+      "sim_t": 22.81,
+      "obj": [
+       0.423,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.4,
+      "palm": [
+       0.35,
+       -0.24,
+       0.831
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.129,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 24.31,
+      "obj": [
+       0.423,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.4,
+      "palm": [
+       0.202,
+       -0.24,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.139,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4275,
+       -0.2018,
+       0.7555
+      ],
+      "top": [
+       0.4275,
+       -0.2013,
+       0.8155
+      ],
+      "axis": [
+       0.0003,
+       0.0098,
+       1.0
+      ],
+      "yaw": 1.6149620241628018,
+      "tilt_deg": 0.5635422255600414,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 24.31,
+      "obj": [
+       0.423,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.4,
+      "palm": [
+       0.202,
+       -0.24,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.747,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45
+      ]
+     },
+     "gt": {
+      "sim_t": 24.31,
+      "obj": [
+       0.423,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.4,
+      "palm": [
+       0.202,
+       -0.24,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435220.747,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45])",
+     "out": null,
+     "gt": {
+      "sim_t": 24.31,
+      "obj": [
+       0.423,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.4,
+      "palm": [
+       0.202,
+       -0.24,
+       0.895
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.3841260111377998,
+     -0.21055634273033555
+    ],
+    "tray": [
+     0.4297426250060866,
+     0.082509619939894
+    ],
+    "tray_yaw": -0.045094989190972795,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.5392967945185287,
+       -0.4431814199175004
+      ],
+      "yaw": -2.6516158853137632,
+      "size": [
+       0.0408487172692333,
+       0.034521728806543014,
+       0.04368838790101357
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7907137134175947,
+       0.4164030020970013
+      ],
+      "yaw": 2.8849853026245773,
+      "size": [
+       0.030923761232242518,
+       0.038156603198492636,
+       0.08293144314020061
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6495588850503801,
+       0.477182285723743
+      ],
+      "yaw": -0.12873676203779816,
+      "size": [
+       0.03504719616049966,
+       0.04469006625659186
+      ],
+      "tag": 2
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7447664231824552,
+       -0.080882721747776
+      ],
+      "yaw": -1.9182837788924998,
+      "size": [
+       0.04127167742526967,
+       0.03064807157159625,
+       0.08336391390916408
+      ],
+      "tag": 4
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: tray handles out of reach (ik err 0.038 m)",
+   "sim_time": 31.2,
+   "wall": 131.2,
+   "success": true,
+   "tilt": 1.0,
+   "obj_in_tray": [
+    0.005,
+    0.016,
+    0.063
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.43,
+    0.083,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": true,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 1.0,
+   "carry_err": 0.1277,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.582,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.619,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.434,
+       0.0848,
+       0.7004
+      ],
+      "yaw": -0.04755128083571958,
+      "tilt_deg": 0.05288412420364166,
+      "normal": [
+       -0.0001,
+       0.0009,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.700366092331083,
+      "handles": {
+       "left": [
+        0.3661,
+        0.2365,
+        0.7787
+       ],
+       "right": [
+        0.352,
+        -0.0595,
+        0.779
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.758,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.54,
+        -0.41,
+        0.746
+       ],
+       "half": [
+        0.045,
+        0.025,
+        0.046
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.735,
+        -0.08,
+        0.786
+       ],
+       "half": [
+        0.05,
+        0.055,
+        0.086
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.785,
+        0.375,
+        0.747
+       ],
+       "half": [
+        0.04,
+        0.02,
+        0.047
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.759,
+     "fn": "log",
+     "args": "3 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.794,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.3855,
+       -0.2112,
+       0.758
+      ],
+      "top": [
+       0.3858,
+       -0.2117,
+       0.818
+      ],
+      "axis": [
+       0.0055,
+       -0.0069,
+       1.0
+      ],
+      "yaw": 1.5701168464942925,
+      "tilt_deg": 0.5036202390509433,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.384,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.001970059141861273,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.384,
+     "fn": "log",
+     "args": "attempt 0: can at [0.386, -0.211, 0.758], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.466,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.675,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.309,
+       -0.303,
+       0.758
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.308,
+       -0.303,
+       0.759
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.682,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.308,
+       -0.303,
+       0.759
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.682,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.384,
+       -0.211,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.308,
+       -0.303,
+       0.759
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.058,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.359,
+       -0.217,
+       0.758
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0013
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.385,
+       -0.209,
+       0.76
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.357,
+       -0.222,
+       0.76
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.194,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.379,
+       -0.199,
+       0.761
+      ],
+      "obj_tilt": 2.7,
+      "palm": [
+       0.358,
+       -0.22,
+       0.76
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.333,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.379,
+       -0.198,
+       0.763
+      ],
+      "obj_tilt": 7.0,
+      "palm": [
+       0.359,
+       -0.22,
+       0.76
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.372,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.378,
+       -0.198,
+       0.764
+      ],
+      "obj_tilt": 7.9,
+      "palm": [
+       0.359,
+       -0.219,
+       0.759
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.111,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.359,
+       -0.217,
+       0.858
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0054
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.376,
+       -0.194,
+       0.856
+      ],
+      "obj_tilt": 15.3,
+      "palm": [
+       0.358,
+       -0.217,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.159,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.376,
+       -0.194,
+       0.856
+      ],
+      "obj_tilt": 16.4,
+      "palm": [
+       0.358,
+       -0.217,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.533,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.36,
+       -0.217,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": false,
+      "err": 0.0195
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.379,
+       -0.194,
+       0.916
+      ],
+      "obj_tilt": 24.0,
+      "palm": [
+       0.363,
+       -0.218,
+       0.906
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.165,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0073
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.4,
+      "palm": [
+       0.421,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.23,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.6,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.23,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": false,
+      "offset_err_mm": null,
+      "tilt_deg": null
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.6,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435217.23,
+     "fn": "log",
+     "args": "in hand: {'seen': False, 'offset_err_mm': None, 'tilt_deg': None}",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.6,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435336.289,
+     "fn": "plan_place",
+     "args": {
+      "spot": null
+     },
+     "out": {
+      "spot": [
+       0.444,
+       0.084
+      ],
+      "upright_correction": 1.0,
+      "planned_tilt_deg": 0.0
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.6,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435336.29,
+     "fn": "log",
+     "args": "placing at [0.444, 0.084]",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.136,
+       0.932
+      ],
+      "obj_tilt": 27.6,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435337.002,
+     "fn": "approach_place",
+     "args": null,
+     "out": {
+      "ok": true
+     },
+     "gt": {
+      "sim_t": 16.9,
+      "obj": [
+       0.42,
+       0.094,
+       0.85
+      ],
+      "obj_tilt": 30.0,
+      "palm": [
+       0.422,
+       0.064,
+       0.835
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435337.627,
+     "fn": "lower_until_contact",
+     "args": {
+      "max_dist": 0.12
+     },
+     "out": {
+      "contact": true,
+      "travelled": 0.0637
+     },
+     "gt": {
+      "sim_t": 18.8,
+      "obj": [
+       0.418,
+       0.094,
+       0.79
+      ],
+      "obj_tilt": 30.9,
+      "palm": [
+       0.421,
+       0.064,
+       0.774
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal",
+       "thumb_touch"
+      ]
+     }
+    },
+    {
+     "t": 1797435339.364,
+     "fn": "release_object",
+     "args": "can",
+     "out": {
+      "touching": false
+     },
+     "gt": {
+      "sim_t": 24.0,
+      "obj": [
+       0.434,
+       0.098,
+       0.765
+      ],
+      "obj_tilt": 0.5,
+      "palm": [
+       0.382,
+       0.029,
+       0.856
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.572,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 27.7,
+      "obj": [
+       0.434,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.7,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.887,
+     "fn": "go_home",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.897,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4339,
+       0.0845,
+       0.7014
+      ],
+      "yaw": -0.045615503547323674,
+      "tilt_deg": 0.3342723255945997,
+      "normal": [
+       0.0008,
+       0.0058,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7014040445753706,
+      "handles": {
+       "left": [
+        0.3658,
+        0.2364,
+        0.7791
+       ],
+       "right": [
+        0.3523,
+        -0.0597,
+        0.7808
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.906,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4371,
+       0.0983,
+       0.7611
+      ],
+      "top": [
+       0.4363,
+       0.0979,
+       0.821
+      ],
+      "axis": [
+       -0.0125,
+       -0.006,
+       0.9999
+      ],
+      "yaw": 2.0059529768876563,
+      "tilt_deg": 0.7949981301991766,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.906,
+     "fn": "on_tray",
+     "args": "can",
+     "out": {
+      "ok": true,
+      "inside": true,
+      "upright": true,
+      "on_surface": true
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.906,
+     "fn": "log",
+     "args": "can is on the tray",
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.916,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4339,
+       0.0845,
+       0.7014
+      ],
+      "yaw": -0.045615503547323674,
+      "tilt_deg": 0.3342723255945997,
+      "normal": [
+       0.0008,
+       0.0058,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7014040445753706,
+      "handles": {
+       "left": [
+        0.3658,
+        0.2364,
+        0.7791
+       ],
+       "right": [
+        0.3523,
+        -0.0597,
+        0.7808
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435341.954,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.735,
+        -0.08,
+        0.786
+       ],
+       "half": [
+        0.05,
+        0.055,
+        0.086
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.78,
+        0.415,
+        0.785
+       ],
+       "half": [
+        0.045,
+        0.06,
+        0.085
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435342.249,
+     "fn": "plan_tray_grasp",
+     "args": null,
+     "out": {
+      "ik_err": 0.038
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435342.249,
+     "fn": "fail",
+     "args": "tray handles out of reach (ik err 0.038 m)",
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.433,
+       0.097,
+       0.765
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.3796188409104916,
+     -0.2038214362950888
+    ],
+    "tray": [
+     0.4021144611418084,
+     0.10289401878922669
+    ],
+    "tray_yaw": -0.05119542219818725,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.6542630169060295,
+       -0.4527265260856381
+      ],
+      "yaw": 0.6346001297135637,
+      "size": [
+       0.038031509390998954,
+       0.0388837920241788,
+       0.03871121490477074
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7667198436787336,
+       -0.047470987969516654
+      ],
+      "yaw": -1.1165750114632726,
+      "size": [
+       0.0284296885750303,
+       0.03323268842607744,
+       0.08019594165343819
+      ],
+      "tag": 4
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.46787746280167897,
+       -0.44172549740513456
+      ],
+      "yaw": -1.5203483295848825,
+      "size": [
+       0.023117108308539504,
+       0.0640321683840874
+      ],
+      "tag": 2
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.3228315147520956,
+       -0.3619459682811563
+      ],
+      "yaw": -0.13216741186554692,
+      "size": [
+       0.02688776047209143,
+       0.033294327299710116,
+       0.06451748648799763
+      ],
+      "tag": 5
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7595756274430263,
+       0.112522738342137
+      ],
+      "yaw": -1.7261823049134104,
+      "size": [
+       0.026231833833151447,
+       0.07120523104486771
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7256801110085125,
+       0.42227679329654555
+      ],
+      "yaw": -2.163418800930257,
+      "size": [
+       0.029212557050922322,
+       0.033620868980663486
+      ],
+      "tag": 3
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.05671957098867614,
+       -0.15264786520120416
+      ],
+      "size": [
+       0.02654939651915037,
+       0.04406294634039799
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+   "sim_time": 3.0,
+   "wall": 1.4,
+   "success": false,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    -0.007,
+    -0.307,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.402,
+    0.103,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.137,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.69,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.724,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4064,
+       0.1052,
+       0.701
+      ],
+      "yaw": -0.051643971668490087,
+      "tilt_deg": 0.18960111914760353,
+      "normal": [
+       0.0017,
+       0.0028,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7009681142813003,
+      "handles": {
+       "left": [
+        0.3393,
+        0.2573,
+        0.7792
+       ],
+       "right": [
+        0.324,
+        -0.0387,
+        0.78
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.93,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.335,
+        -0.33,
+        0.728
+       ],
+       "half": [
+        0.03,
+        0.015,
+        0.028
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.445,
+        -0.05,
+        0.75
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.05
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.65,
+        -0.435,
+        0.742
+       ],
+       "half": [
+        0.065,
+        0.05,
+        0.042
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.76,
+        -0.045,
+        0.782
+       ],
+       "half": [
+        0.055,
+        0.05,
+        0.082
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.75,
+        0.11,
+        0.773
+       ],
+       "half": [
+        0.035,
+        0.035,
+        0.073
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.93,
+     "fn": "log",
+     "args": "5 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.942,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.3831,
+       -0.206,
+       0.7558
+      ],
+      "top": [
+       0.3831,
+       -0.206,
+       0.8158
+      ],
+      "axis": [
+       -0.0008,
+       0.0,
+       1.0
+      ],
+      "yaw": 1.5709141236601547,
+      "tilt_deg": 0.04601145519254802,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.485,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45,
+       30
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.485,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.204,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.3901374365887623,
+     -0.21410565036589263
+    ],
+    "tray": [
+     0.4273699571930854,
+     0.10148520922113904
+    ],
+    "tray_yaw": 0.11185921083296206,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.3502619201178949,
+       -0.4210634699473442
+      ],
+      "yaw": 2.018241533449671,
+      "size": [
+       0.03536385014334454,
+       0.020296030324752606,
+       0.045371365514257155
+      ],
+      "tag": 4
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7279181512968027,
+       -0.06374618370082386
+      ],
+      "yaw": -1.9917049102262854,
+      "size": [
+       0.031079935199089276,
+       0.02918671278580852,
+       0.08227771722971886
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7726140232732073,
+       0.04416826037000854
+      ],
+      "yaw": -1.3222706500342813,
+      "size": [
+       0.027527187650997386,
+       0.04427635225347645
+      ],
+      "tag": 5
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.7082323401691137,
+       -0.272229545514559
+      ],
+      "yaw": 2.1135644038965653,
+      "size": [
+       0.020976684952635934,
+       0.024527358992876773,
+       0.03301770749129332
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.58946488497526,
+       -0.2264782817482336
+      ],
+      "yaw": -1.4518473341144034,
+      "size": [
+       0.024974917953926506,
+       0.05213118018981812
+      ],
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no place spot on the tray that the hand reaches without touching a handle or the rim",
+   "sim_time": 13.9,
+   "wall": 137.7,
+   "success": false,
+   "tilt": 25.7,
+   "obj_in_tray": [
+    -0.018,
+    -0.237,
+    0.23
+   ],
+   "hand_touching": true,
+   "hand_touching_anything": true,
+   "tray_surface": [
+    0.427,
+    0.101,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 25.7,
+   "carry_err": 0.14,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.408,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.43,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4322,
+       0.1043,
+       0.6995
+      ],
+      "yaw": 0.11094502582185733,
+      "tilt_deg": 0.061975626168654784,
+      "normal": [
+       -0.0009,
+       0.0006,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6995313653968531,
+      "handles": {
+       "left": [
+        0.3412,
+        0.2433,
+        0.7779
+       ],
+       "right": [
+        0.374,
+        -0.0513,
+        0.7781
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.518,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.585,
+        -0.22,
+        0.755
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.055
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.7,
+        -0.275,
+        0.737
+       ],
+       "half": [
+        0.035,
+        0.04,
+        0.037
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.725,
+        -0.065,
+        0.784
+       ],
+       "half": [
+        0.05,
+        0.05,
+        0.084
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.765,
+        0.045,
+        0.747
+       ],
+       "half": [
+        0.04,
+        0.04,
+        0.047
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.519,
+     "fn": "log",
+     "args": "4 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.536,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.3931,
+       -0.216,
+       0.7563
+      ],
+      "top": [
+       0.3933,
+       -0.2161,
+       0.8163
+      ],
+      "axis": [
+       0.003,
+       -0.0019,
+       1.0
+      ],
+      "yaw": 1.5724740072354553,
+      "tilt_deg": 0.20404555931872934,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.192,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.0017774274305164147,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.193,
+     "fn": "log",
+     "args": "attempt 0: can at [0.393, -0.216, 0.756], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.272,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.482,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.317,
+       -0.308,
+       0.756
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.316,
+       -0.308,
+       0.757
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.487,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.316,
+       -0.308,
+       0.757
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.488,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.39,
+       -0.214,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.316,
+       -0.308,
+       0.757
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.778,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.367,
+       -0.222,
+       0.756
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0013
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.391,
+       -0.213,
+       0.76
+      ],
+      "obj_tilt": 0.8,
+      "palm": [
+       0.365,
+       -0.227,
+       0.759
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435212.905,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.387,
+       -0.204,
+       0.761
+      ],
+      "obj_tilt": 2.7,
+      "palm": [
+       0.366,
+       -0.225,
+       0.758
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.057,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.386,
+       -0.203,
+       0.763
+      ],
+      "obj_tilt": 6.8,
+      "palm": [
+       0.366,
+       -0.224,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.091,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.386,
+       -0.203,
+       0.764
+      ],
+      "obj_tilt": 7.5,
+      "palm": [
+       0.366,
+       -0.224,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.723,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.367,
+       -0.222,
+       0.856
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.003
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.384,
+       -0.2,
+       0.858
+      ],
+      "obj_tilt": 14.2,
+      "palm": [
+       0.366,
+       -0.222,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.773,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.384,
+       -0.2,
+       0.858
+      ],
+      "obj_tilt": 15.3,
+      "palm": [
+       0.366,
+       -0.222,
+       0.849
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.17,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.367,
+       -0.222,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": false,
+      "err": 0.018
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.387,
+       -0.2,
+       0.918
+      ],
+      "obj_tilt": 22.6,
+      "palm": [
+       0.37,
+       -0.222,
+       0.907
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.885,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.007
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 24.9,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.946,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.1,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.946,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": false,
+      "offset_err_mm": null,
+      "tilt_deg": null
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.1,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.946,
+     "fn": "log",
+     "args": "in hand: {'seen': False, 'offset_err_mm': None, 'tilt_deg': None}",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.1,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435348.592,
+     "fn": "fail",
+     "args": "no place spot on the tray that the hand reaches without touching a handle or the rim",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.1,
+      "palm": [
+       0.42,
+       -0.161,
+       0.918
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.42529836373503815,
+     -0.22318612551441225
+    ],
+    "tray": [
+     0.4091785258814079,
+     0.09441212554859572
+    ],
+    "tray_yaw": -0.060172473900086405,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.7800998863871845,
+       0.004503006138436794
+      ],
+      "yaw": 1.9676252154239648,
+      "size": [
+       0.038498216855574086,
+       0.07208896923987215
+      ],
+      "tag": 5
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6345521241420642,
+       -0.30223026834183064
+      ],
+      "yaw": -0.060301755969356385,
+      "size": [
+       0.024488319014332946,
+       0.05983858804757827
+      ],
+      "tag": 2
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.675135826760522,
+       0.3723209792209575
+      ],
+      "yaw": 0.23886411430616938,
+      "size": [
+       0.038122369330211556,
+       0.039381859775975164
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.059219343632333915,
+       0.01829450153120163
+      ],
+      "size": [
+       0.029657110044283015,
+       0.03873457002929035
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.09189219557577227,
+       -0.11836769800044741
+      ],
+      "size": [
+       0.02625435360913509,
+       0.03790344980347339
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no place spot on the tray that the hand reaches without touching a handle or the rim",
+   "sim_time": 13.9,
+   "wall": 7.3,
+   "success": false,
+   "tilt": 26.5,
+   "obj_in_tray": [
+    0.04,
+    -0.229,
+    0.231
+   ],
+   "hand_touching": true,
+   "hand_touching_anything": true,
+   "tray_surface": [
+    0.409,
+    0.094,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 26.5,
+   "carry_err": 0.1315,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.786,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.843,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4139,
+       0.0958,
+       0.702
+      ],
+      "yaw": -0.055616855696184866,
+      "tilt_deg": 0.34293852626248306,
+      "normal": [
+       0.0036,
+       0.0048,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7019673827894659,
+      "handles": {
+       "left": [
+        0.3475,
+        0.2483,
+        0.78
+       ],
+       "right": [
+        0.331,
+        -0.0476,
+        0.7815
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.005,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.465,
+        0.105,
+        0.745
+       ],
+       "half": [
+        0.04,
+        0.04,
+        0.043
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.49,
+        -0.03,
+        0.744
+       ],
+       "half": [
+        0.035,
+        0.035,
+        0.043
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.63,
+        -0.3,
+        0.763
+       ],
+       "half": [
+        0.035,
+        0.035,
+        0.063
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.67,
+        0.345,
+        0.741
+       ],
+       "half": [
+        0.045,
+        0.02,
+        0.041
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.775,
+        0.005,
+        0.774
+       ],
+       "half": [
+        0.05,
+        0.05,
+        0.074
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.006,
+     "fn": "log",
+     "args": "5 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.017,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4284,
+       -0.225,
+       0.7566
+      ],
+      "top": [
+       0.4285,
+       -0.2252,
+       0.8166
+      ],
+      "axis": [
+       0.0012,
+       -0.0034,
+       1.0
+      ],
+      "yaw": 1.571774770793459,
+      "tilt_deg": 0.20875958719932053,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.758,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.004669500693657595,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.758,
+     "fn": "log",
+     "args": "attempt 0: can at [0.428, -0.225, 0.757], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.838,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.04,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.352,
+       -0.317,
+       0.757
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0042
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.352,
+       -0.316,
+       0.76
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.05,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.352,
+       -0.316,
+       0.76
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.05,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.425,
+       -0.223,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.352,
+       -0.316,
+       0.76
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.331,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.402,
+       -0.231,
+       0.757
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.427,
+       -0.222,
+       0.76
+      ],
+      "obj_tilt": 0.9,
+      "palm": [
+       0.4,
+       -0.236,
+       0.758
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.447,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.422,
+       -0.213,
+       0.762
+      ],
+      "obj_tilt": 3.0,
+      "palm": [
+       0.401,
+       -0.234,
+       0.758
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.57,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.421,
+       -0.212,
+       0.763
+      ],
+      "obj_tilt": 7.1,
+      "palm": [
+       0.401,
+       -0.233,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.604,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.421,
+       -0.212,
+       0.764
+      ],
+      "obj_tilt": 7.8,
+      "palm": [
+       0.401,
+       -0.233,
+       0.758
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.946,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.402,
+       -0.231,
+       0.857
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0012
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.419,
+       -0.209,
+       0.86
+      ],
+      "obj_tilt": 14.1,
+      "palm": [
+       0.4,
+       -0.232,
+       0.851
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.993,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.419,
+       -0.209,
+       0.86
+      ],
+      "obj_tilt": 15.2,
+      "palm": [
+       0.4,
+       -0.231,
+       0.851
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435214.915,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.402,
+       -0.231,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0097
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.42,
+       -0.208,
+       0.927
+      ],
+      "obj_tilt": 21.4,
+      "palm": [
+       0.403,
+       -0.231,
+       0.916
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.592,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0067
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.436,
+       -0.137,
+       0.933
+      ],
+      "obj_tilt": 25.8,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.658,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.933
+      ],
+      "obj_tilt": 26.0,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.658,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": false,
+      "offset_err_mm": null,
+      "tilt_deg": null
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.933
+      ],
+      "obj_tilt": 26.0,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.659,
+     "fn": "log",
+     "args": "in hand: {'seen': False, 'offset_err_mm': None, 'tilt_deg': None}",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.933
+      ],
+      "obj_tilt": 26.0,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435218.454,
+     "fn": "fail",
+     "args": "no place spot on the tray that the hand reaches without touching a handle or the rim",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.436,
+       -0.137,
+       0.933
+      ],
+      "obj_tilt": 26.0,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.40081383178034213,
+     -0.2371928431959566
+    ],
+    "tray": [
+     0.414333503967122,
+     0.09266252095359351
+    ],
+    "tray_yaw": -0.09389710788853281,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.6184522466535493,
+       -0.3760501520889875
+      ],
+      "yaw": 0.07021667028191869,
+      "size": [
+       0.032531685302617505,
+       0.08596200984994032
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.4684154252013937,
+       -0.4097994837097526
+      ],
+      "yaw": -1.8892942795424723,
+      "size": [
+       0.03329879806823149,
+       0.033566819410828994,
+       0.08777370776948812
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6911756387225927,
+       0.09718385406884733
+      ],
+      "yaw": 1.3276251995646984,
+      "size": [
+       0.031004023817492246,
+       0.034885962387404885
+      ],
+      "tag": 2
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.31283060146699654,
+       0.4479030772798449
+      ],
+      "yaw": -2.581003957025301,
+      "size": [
+       0.04402253804066193,
+       0.03578294012849784,
+       0.060294923342962964
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.0012181534987254009,
+       0.060294221253917535
+      ],
+      "size": [
+       0.02634038538377602,
+       0.030677130537144957
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.08241400095413759,
+       -0.019243805135806452
+      ],
+      "size": [
+       0.029332481249512744,
+       0.03350974669307609
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: tray handles out of reach (ik err 0.061 m)",
+   "sim_time": 31.2,
+   "wall": 117.6,
+   "success": true,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    0.023,
+    0.031,
+    0.062
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.388,
+    0.09,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": true,
+   "tray_lifted": false,
+   "tray_tilt": 0.0,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.127,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [
+    4,
+    5
+   ],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.824,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.863,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.392,
+       0.0911,
+       0.7022
+      ],
+      "yaw": -0.1528326043047446,
+      "tilt_deg": 0.35542832820357567,
+      "normal": [
+       0.0004,
+       0.0062,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7022166019279131,
+      "handles": {
+       "left": [
+        0.3405,
+        0.2495,
+        0.7798
+       ],
+       "right": [
+        0.2953,
+        -0.0435,
+        0.7816
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.037,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.475,
+        -0.38,
+        0.75
+       ],
+       "half": [
+        0.05,
+        0.025,
+        0.05
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.61,
+        -0.37,
+        0.788
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.088
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.685,
+        0.095,
+        0.738
+       ],
+       "half": [
+        0.05,
+        0.04,
+        0.038
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.037,
+     "fn": "log",
+     "args": "3 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.049,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4034,
+       -0.239,
+       0.7568
+      ],
+      "top": [
+       0.4036,
+       -0.2391,
+       0.8168
+      ],
+      "axis": [
+       0.0036,
+       -0.0011,
+       1.0
+      ],
+      "yaw": 1.5703815578251852,
+      "tilt_deg": 0.21390069473188447,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.581,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "approach_deg": 60.0,
+      "ik_err": 0.0018617645323183627,
+      "sees_at_pregrasp": false
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.581,
+     "fn": "log",
+     "args": "attempt 0: can at [0.403, -0.239, 0.757], approach 60 deg",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.67,
+     "fn": "set_hand",
+     "args": {
+      "posture": "pre_grasp",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 2.7,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.886,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.327,
+       -0.331,
+       0.757
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0018
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.327,
+       -0.33,
+       0.758
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.892,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.327,
+       -0.33,
+       0.758
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.892,
+     "fn": "refine_grasp",
+     "args": null,
+     "out": {
+      "seen": false
+     },
+     "gt": {
+      "sim_t": 4.4,
+      "obj": [
+       0.401,
+       -0.237,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.327,
+       -0.33,
+       0.758
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435213.23,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.377,
+       -0.245,
+       0.757
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0017
+     },
+     "gt": {
+      "sim_t": 5.9,
+      "obj": [
+       0.402,
+       -0.236,
+       0.76
+      ],
+      "obj_tilt": 0.8,
+      "palm": [
+       0.375,
+       -0.25,
+       0.759
+      ],
+      "touch": [
+       "hand_base"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.363,
+     "fn": "set_hand",
+     "args": {
+      "posture": "wrap",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 6.6,
+      "obj": [
+       0.397,
+       -0.227,
+       0.762
+      ],
+      "obj_tilt": 2.8,
+      "palm": [
+       0.376,
+       -0.248,
+       0.759
+      ],
+      "touch": [
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.5,
+     "fn": "set_hand",
+     "args": {
+      "posture": "squeeze",
+      "side": "right"
+     },
+     "out": null,
+     "gt": {
+      "sim_t": 7.3,
+      "obj": [
+       0.396,
+       -0.226,
+       0.763
+      ],
+      "obj_tilt": 6.9,
+      "palm": [
+       0.376,
+       -0.248,
+       0.759
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.546,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 7.5,
+      "obj": [
+       0.396,
+       -0.226,
+       0.764
+      ],
+      "obj_tilt": 7.7,
+      "palm": [
+       0.376,
+       -0.247,
+       0.759
+      ],
+      "touch": [
+       "index_distal",
+       "index_touch",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.919,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.377,
+       -0.245,
+       0.857
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0015
+     },
+     "gt": {
+      "sim_t": 9.0,
+      "obj": [
+       0.394,
+       -0.223,
+       0.859
+      ],
+      "obj_tilt": 14.1,
+      "palm": [
+       0.375,
+       -0.246,
+       0.851
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435213.971,
+     "fn": "is_grasped",
+     "args": null,
+     "out": true,
+     "gt": {
+      "sim_t": 9.3,
+      "obj": [
+       0.394,
+       -0.223,
+       0.86
+      ],
+      "obj_tilt": 15.1,
+      "palm": [
+       0.376,
+       -0.245,
+       0.851
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435215.154,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.377,
+       -0.245,
+       0.93
+      ],
+      "duration": 1.2
+     },
+     "out": {
+      "ok": false,
+      "err": 0.0137
+     },
+     "gt": {
+      "sim_t": 10.8,
+      "obj": [
+       0.396,
+       -0.222,
+       0.922
+      ],
+      "obj_tilt": 21.9,
+      "palm": [
+       0.379,
+       -0.245,
+       0.912
+      ],
+      "touch": [
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.854,
+     "fn": "move_palm",
+     "args": {
+      "pos": [
+       0.42,
+       -0.16,
+       0.93
+      ],
+      "duration": 1.5
+     },
+     "out": {
+      "ok": true,
+      "err": 0.0068
+     },
+     "gt": {
+      "sim_t": 12.6,
+      "obj": [
+       0.436,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.5,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.916,
+     "fn": "detect",
+     "args": "can",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.916,
+     "fn": "inspect_held",
+     "args": "can",
+     "out": {
+      "seen": false,
+      "offset_err_mm": null,
+      "tilt_deg": null
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435216.916,
+     "fn": "log",
+     "args": "in hand: {'seen': False, 'offset_err_mm': None, 'tilt_deg': None}",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435322.393,
+     "fn": "plan_place",
+     "args": {
+      "spot": null
+     },
+     "out": {
+      "spot": [
+       0.425,
+       0.108
+      ],
+      "upright_correction": 1.0,
+      "planned_tilt_deg": 0.0
+     },
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435322.394,
+     "fn": "log",
+     "args": "placing at [0.425, 0.108]",
+     "out": null,
+     "gt": {
+      "sim_t": 12.9,
+      "obj": [
+       0.435,
+       -0.137,
+       0.932
+      ],
+      "obj_tilt": 25.7,
+      "palm": [
+       0.42,
+       -0.161,
+       0.919
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435323.152,
+     "fn": "approach_place",
+     "args": null,
+     "out": {
+      "ok": true
+     },
+     "gt": {
+      "sim_t": 16.9,
+      "obj": [
+       0.402,
+       0.117,
+       0.852
+      ],
+      "obj_tilt": 28.2,
+      "palm": [
+       0.403,
+       0.087,
+       0.836
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435323.743,
+     "fn": "lower_until_contact",
+     "args": {
+      "max_dist": 0.12
+     },
+     "out": {
+      "contact": true,
+      "travelled": 0.0637
+     },
+     "gt": {
+      "sim_t": 18.8,
+      "obj": [
+       0.4,
+       0.116,
+       0.792
+      ],
+      "obj_tilt": 29.1,
+      "palm": [
+       0.403,
+       0.087,
+       0.775
+      ],
+      "touch": [
+       "hand_base",
+       "index_distal",
+       "middle_touch",
+       "pinky_touch",
+       "ring_touch",
+       "thumb_proximal"
+      ]
+     }
+    },
+    {
+     "t": 1797435325.588,
+     "fn": "release_object",
+     "args": "can",
+     "out": {
+      "touching": false
+     },
+     "gt": {
+      "sim_t": 24.0,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.363,
+       0.052,
+       0.857
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435327.922,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 27.7,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.201,
+       -0.241,
+       0.895
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.253,
+     "fn": "go_home",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.264,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3939,
+       0.0918,
+       0.6988
+      ],
+      "yaw": -0.1515339759886716,
+      "tilt_deg": 0.06210597145723057,
+      "normal": [
+       -0.0004,
+       -0.001,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6988097993903417,
+      "handles": {
+       "left": [
+        0.3421,
+        0.2495,
+        0.7775
+       ],
+       "right": [
+        0.2973,
+        -0.0435,
+        0.7771
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.273,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.4203,
+       0.1176,
+       0.76
+      ],
+      "top": [
+       0.4201,
+       0.1178,
+       0.82
+      ],
+      "axis": [
+       -0.0033,
+       0.0033,
+       1.0
+      ],
+      "yaw": 2.0498146708689817,
+      "tilt_deg": 0.2674349253893044,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.273,
+     "fn": "on_tray",
+     "args": "can",
+     "out": {
+      "ok": true,
+      "inside": true,
+      "upright": true,
+      "on_surface": true
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.274,
+     "fn": "log",
+     "args": "can is on the tray",
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.284,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3939,
+       0.0918,
+       0.6988
+      ],
+      "yaw": -0.1515339759886716,
+      "tilt_deg": 0.06210597145723057,
+      "normal": [
+       -0.0004,
+       -0.001,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6988097993903417,
+      "handles": {
+       "left": [
+        0.3421,
+        0.2495,
+        0.7775
+       ],
+       "right": [
+        0.2973,
+        -0.0435,
+        0.7771
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.328,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.61,
+        -0.35,
+        0.76
+       ],
+       "half": [
+        0.035,
+        0.025,
+        0.06
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.685,
+        0.095,
+        0.738
+       ],
+       "half": [
+        0.04,
+        0.04,
+        0.038
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.778,
+     "fn": "plan_tray_grasp",
+     "args": null,
+     "out": {
+      "ik_err": 0.0614
+     },
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435328.778,
+     "fn": "fail",
+     "args": "tray handles out of reach (ik err 0.061 m)",
+     "out": null,
+     "gt": {
+      "sim_t": 30.2,
+      "obj": [
+       0.416,
+       0.117,
+       0.765
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.111,
+       -0.258,
+       0.649
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.3958140064100407,
+     -0.19906512628143694
+    ],
+    "tray": [
+     0.40329885319287195,
+     0.08988629358316497
+    ],
+    "tray_yaw": 0.07768289258527193,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.6562735468046021,
+       -0.23077787692516916
+      ],
+      "yaw": -1.6655988515946252,
+      "size": [
+       0.03271408655392222,
+       0.028188419516319074,
+       0.0869485381962594
+      ],
+      "tag": 3
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.7961877180983004,
+       -0.38672417685917504
+      ],
+      "yaw": -2.7378370342233147,
+      "size": [
+       0.03398203821438328,
+       0.07981511894479615
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.2958760628262048,
+       -0.47245208719240284
+      ],
+      "yaw": 1.917368277372602,
+      "size": [
+       0.025466209424506045,
+       0.042757422926927094,
+       0.06383984824707219
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.3732832043777392,
+       0.4397005516776584
+      ],
+      "yaw": 1.4313139564023292,
+      "size": [
+       0.023660391442466233,
+       0.08525757849642474
+      ],
+      "tag": null
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+   "sim_time": 3.0,
+   "wall": 1.3,
+   "success": false,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    -0.03,
+    -0.288,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.403,
+    0.09,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.0,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.1276,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435210.352,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435210.527,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4071,
+       0.0923,
+       0.7013
+      ],
+      "yaw": 0.07566670373101314,
+      "tilt_deg": 0.2841123224933221,
+      "normal": [
+       0.0004,
+       0.0049,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.7012596891255405,
+      "handles": {
+       "left": [
+        0.3212,
+        0.2348,
+        0.7791
+       ],
+       "right": [
+        0.3436,
+        -0.0608,
+        0.7805
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435210.69,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.655,
+        -0.23,
+        0.789
+       ],
+       "half": [
+        0.05,
+        0.045,
+        0.089
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.79,
+        -0.38,
+        0.782
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.082
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435210.691,
+     "fn": "log",
+     "args": "2 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435210.711,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.3995,
+       -0.2012,
+       0.7557
+      ],
+      "top": [
+       0.3995,
+       -0.2012,
+       0.8157
+      ],
+      "axis": [
+       0.0007,
+       0.0003,
+       1.0
+      ],
+      "yaw": 1.571801833322472,
+      "tilt_deg": 0.04193111397444809,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.203,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45,
+       30
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.203,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.396,
+       -0.199,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.41977035183891387,
+     -0.2190991382010847
+    ],
+    "tray": [
+     0.4145061906212333,
+     0.06969048920071975
+    ],
+    "tray_yaw": -0.037326930375820466,
+    "clutter": [
+     {
+      "type": "box",
+      "pos": [
+       0.6666675953348549,
+       -0.14064845316639385
+      ],
+      "yaw": 2.2248553243894644,
+      "size": [
+       0.026667300116941576,
+       0.027148901298901216,
+       0.0873261784558998
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6788881057015747,
+       0.3946522660821621
+      ],
+      "yaw": 1.3000369828343379,
+      "size": [
+       0.02570837227592116,
+       0.04850996657029187
+      ],
+      "tag": 5
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.3534998736375013,
+       0.4121322456130647
+      ],
+      "yaw": 3.0278840216862077,
+      "size": [
+       0.03263372547166013,
+       0.04372655736737154,
+       0.03141628761027401
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.35190910861472113,
+       -0.3774339247039348
+      ],
+      "yaw": -1.7715836090775503,
+      "size": [
+       0.04230066790083602,
+       0.04493744128462794,
+       0.08889846779049723
+      ],
+      "tag": 5
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.6169570067821244,
+       -0.48780160231887704
+      ],
+      "yaw": -3.098268772754225,
+      "size": [
+       0.02827766173843746,
+       0.024584970858976464,
+       0.06982570611287336
+      ],
+      "tag": 4
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.01362438677920889,
+       0.0181865098700619
+      ],
+      "size": [
+       0.027000265544658533,
+       0.024518387815608892
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.017529190312188563,
+       0.11473316727992464
+      ],
+      "size": [
+       0.0255463982748762,
+       0.026123742281571025
+      ],
+      "on": "tray",
+      "mass": 0.05,
+      "tag": 4
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+   "sim_time": 3.0,
+   "wall": 1.5,
+   "success": false,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    0.02,
+    -0.277,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.416,
+    0.058,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.0,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.1097,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [
+    6
+   ],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.684,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.717,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.4213,
+       0.0605,
+       0.6996
+      ],
+      "yaw": -0.05742690088228469,
+      "tilt_deg": 0.13784046077610734,
+      "normal": [
+       0.0024,
+       -0.0003,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6996033151381865,
+      "handles": {
+       "left": [
+        0.3551,
+        0.2127,
+        0.7783
+       ],
+       "right": [
+        0.3381,
+        -0.0832,
+        0.7783
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.916,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.27,
+        -0.04,
+        0.743
+       ],
+       "half": [
+        0.025,
+        0.045,
+        0.043
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.36,
+        -0.34,
+        0.741
+       ],
+       "half": [
+        0.055,
+        0.025,
+        0.041
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.35,
+        -0.02,
+        0.732
+       ],
+       "half": [
+        0.035,
+        0.035,
+        0.032
+       ],
+       "on": "tray"
+      },
+      {
+       "centre": [
+        0.625,
+        -0.46,
+        0.74
+       ],
+       "half": [
+        0.04,
+        0.015,
+        0.04
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.66,
+        -0.14,
+        0.789
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.089
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.916,
+     "fn": "log",
+     "args": "5 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.947,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.424,
+       -0.2216,
+       0.7554
+      ],
+      "top": [
+       0.4239,
+       -0.2216,
+       0.8154
+      ],
+      "axis": [
+       -0.0018,
+       -0.0006,
+       1.0
+      ],
+      "yaw": 1.570957252253178,
+      "tilt_deg": 0.10727626248058006,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.629,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45,
+       30
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.629,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.42,
+       -0.219,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  },
+  {
+   "layout": {
+    "obj": [
+     0.3797910318325781,
+     -0.21159315570628567
+    ],
+    "tray": [
+     0.38395793385140675,
+     0.07798376043486963
+    ],
+    "tray_yaw": -0.03455083489170431,
+    "clutter": [
+     {
+      "type": "cyl",
+      "pos": [
+       0.7043781019941018,
+       -0.1338696808520914
+      ],
+      "yaw": -1.3659414980424311,
+      "size": [
+       0.03977708734116592,
+       0.05090077022512001
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.4539943195680767,
+       0.42116875210070415
+      ],
+      "yaw": 2.8114763775387672,
+      "size": [
+       0.02635733897918773,
+       0.03252014309877763
+      ],
+      "tag": 3
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6803360726428317,
+       0.14726821160833603
+      ],
+      "yaw": -0.19945099532810096,
+      "size": [
+       0.026019167749927317,
+       0.044324380992957164
+      ],
+      "tag": null
+     },
+     {
+      "type": "cyl",
+      "pos": [
+       0.6177266778305688,
+       -0.36572576658473066
+      ],
+      "yaw": -1.6679892248750186,
+      "size": [
+       0.03511919679266559,
+       0.060925081515695576
+      ],
+      "tag": null
+     },
+     {
+      "type": "box",
+      "pos": [
+       0.636755431154739,
+       -0.45741823916495916
+      ],
+      "yaw": 2.5439118545805055,
+      "size": [
+       0.02376297564726456,
+       0.03991046586327271,
+       0.045059682953950866
+      ],
+      "tag": 2
+     }
+    ]
+   },
+   "dr": null,
+   "program_ok": false,
+   "error": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+   "sim_time": 3.0,
+   "wall": 1.3,
+   "success": false,
+   "tilt": 0.0,
+   "obj_in_tray": [
+    0.006,
+    -0.29,
+    0.057
+   ],
+   "hand_touching": false,
+   "hand_touching_anything": false,
+   "tray_surface": [
+    0.384,
+    0.078,
+    0.705
+   ],
+   "carry_target": [
+    0.393,
+    0.0,
+    0.795
+   ],
+   "can_on_tray": false,
+   "tray_lifted": false,
+   "tray_tilt": 0.01,
+   "can_tilt_rel": 0.0,
+   "carry_err": 0.1194,
+   "grip": {
+    "left": [],
+    "right": []
+   },
+   "success_lift": false,
+   "clutter_moved": [],
+   "success_clean": false,
+   "trace": [
+    {
+     "t": 1797435211.651,
+     "fn": "go_ready",
+     "args": null,
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.694,
+     "fn": "detect",
+     "args": "tray",
+     "out": {
+      "pos": [
+       0.3897,
+       0.0812,
+       0.6965
+      ],
+      "yaw": -0.037266892275598096,
+      "tilt_deg": 0.45853939666591753,
+      "normal": [
+       -0.0054,
+       -0.0059,
+       1.0
+      ],
+      "half_size": [
+       0.145,
+       0.205
+      ],
+      "surface_z": 0.6964697047722921,
+      "handles": {
+       "left": [
+        0.3198,
+        0.2317,
+        0.7755
+       ],
+       "right": [
+        0.3088,
+        -0.0645,
+        0.7737
+       ]
+      }
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.852,
+     "fn": "detect_obstacles",
+     "args": null,
+     "out": [
+      {
+       "centre": [
+        0.28,
+        -0.15,
+        0.723
+       ],
+       "half": [
+        0.025,
+        0.015,
+        0.023
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.355,
+        -0.15,
+        0.722
+       ],
+       "half": [
+        0.05,
+        0.015,
+        0.022
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.61,
+        -0.36,
+        0.763
+       ],
+       "half": [
+        0.045,
+        0.045,
+        0.063
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.63,
+        -0.44,
+        0.748
+       ],
+       "half": [
+        0.045,
+        0.035,
+        0.048
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.675,
+        0.15,
+        0.747
+       ],
+       "half": [
+        0.04,
+        0.035,
+        0.047
+       ],
+       "on": "desk"
+      },
+      {
+       "centre": [
+        0.7,
+        -0.135,
+        0.753
+       ],
+       "half": [
+        0.055,
+        0.05,
+        0.053
+       ],
+       "on": "desk"
+      }
+     ],
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.852,
+     "fn": "log",
+     "args": "6 other objects on the desk / tray",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435211.909,
+     "fn": "detect",
+     "args": "can",
+     "out": {
+      "pos": [
+       0.3822,
+       -0.213,
+       0.757
+      ],
+      "top": [
+       0.3823,
+       -0.2133,
+       0.817
+      ],
+      "axis": [
+       0.0022,
+       -0.0041,
+       1.0
+      ],
+      "yaw": 1.573289930815439,
+      "tilt_deg": 0.26764939125334525,
+      "radius": 0.032,
+      "height": 0.12
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.48,
+     "fn": "plan_side_grasp",
+     "args": {
+      "approach_deg": null
+     },
+     "out": {
+      "blocked": [
+       60,
+       45,
+       30
+      ]
+     },
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    },
+    {
+     "t": 1797435212.48,
+     "fn": "fail",
+     "args": "no side grasp that is reachable and clear of obstacles (blocked: [60, 45, 30])",
+     "out": null,
+     "gt": {
+      "sim_t": 2.0,
+      "obj": [
+       0.38,
+       -0.212,
+       0.76
+      ],
+      "obj_tilt": 0.0,
+      "palm": [
+       0.202,
+       -0.24,
+       0.896
+      ],
+      "touch": []
+     }
+    }
+   ]
+  }
+ ]
+}

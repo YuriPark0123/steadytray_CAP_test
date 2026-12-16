@@ -37,14 +37,15 @@ def _gain(name, table):
 
 
 class Revo2Adapter:
-    """Revo2 Touch right hand. Positions in radians in the order
+    """Revo2 Touch hand (one instance per hand: side='right' or 'left'; VERIFY the port / device id of each). Positions in radians in the order
     (thumb_metacarpal, thumb_proximal, index, middle, ring, pinky) like the simulation.
     VERIFY: the BrainCo SDK call names, the position units and the joint mapping below
     (the sim joint ranges are 0..1.57 / 0..1.03 / 0..1.41 rad; the SDK usually uses a normalised 0..1000 scale)."""
     SIM_MAX = np.array([1.57, 1.03, 1.41, 1.41, 1.41, 1.41])
     SDK_MAX = 1000.0
 
-    def __init__(self, port=None, force_limit=None):
+    def __init__(self, port=None, force_limit=None, side="right"):
+        self.side = side
         self.sdk = None
         try:
             import bc_stark_sdk  # BrainCo SDK (name per BrainCo docs; VERIFY)
@@ -80,9 +81,11 @@ class G1Revo2Real:
         from robot import G1Revo2Sim
         self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False)
         self.m, self.d = self.kin.m, self.kin.d
-        self.names = [self.m.joint(j).name for j in range(29)]
+        self.names = list(self.kin.names)          # G1 joints in motor order
+        self.q_lo, self.q_hi = self.kin.q_lo, self.kin.q_hi
         self.dry_run = dry_run
-        self.hand = Revo2Adapter()
+        self.hand = Revo2Adapter(side="right")
+        self.hand_l = Revo2Adapter(side="left")   # VERIFY: second hand's port / slave id
         self.q_meas = np.zeros(29); self.dq_meas = np.zeros(29)
         self._have_state = threading.Event()
         self.q_des = None; self.weight = 0.0
@@ -156,9 +159,46 @@ class G1Revo2Real:
         self._sync_kin(); self.kin.q_des = self.q_des.copy()
         return self.kin.ik(pos, R, q0=self.q_des if q0 is None else q0, iters=iters, **kw)
 
-    def palm_pose(self, q=None):
+    def palm_pose(self, q=None, side="right"):
         self._sync_kin()
-        return self.kin.palm_pose(self.q_meas.copy() if q is None else q)
+        return self.kin.palm_pose(self.q_meas.copy() if q is None else q, side)
+
+    def body_positions(self, names, q=None):
+        self._sync_kin()
+        return self.kin.body_positions(names, self.q_des if q is None else q)
+
+    def body_pose(self, name):
+        self._sync_kin()
+        b = self.m.body(name).id
+        return self.d.xpos[b].copy(), self.d.xmat[b].reshape(3, 3).copy()
+
+    def set_planning_scene(self, *a, **kw):
+        return self.kin.set_planning_scene(*a, **kw)
+
+    def clearance(self, q=None, **kw):
+        self._sync_kin()
+        return self.kin.clearance(self.q_des if q is None else q, **kw)
+
+    def simulate_palm_path(self, waypoints, q0=None, **kw):
+        self._sync_kin()
+        return self.kin.simulate_palm_path(waypoints, q0=self.q_des if q0 is None else q0, **kw)
+
+    def ik_dual(self, targets, q0=None, iters=150, **kw):
+        self._sync_kin(); self.kin.q_des = self.q_des.copy()
+        return self.kin.ik_dual(targets, q0=self.q_des if q0 is None else q0, iters=iters, **kw)
+
+    def move_palms(self, targets, duration=1.5, settle=0.3, waist=False):
+        """Both palms, same min-jerk profile as the simulation; per-tick joint step limit."""
+        from scipy.spatial.transform import Rotation as Rot, Slerp
+        starts = {sd: self.palm_pose(self.q_des, sd) for sd in targets}
+        sl = {sd: Slerp([0, 1], Rot.from_matrix(np.stack([starts[sd][1], targets[sd][1]]))) for sd in targets}
+        n = max(2, int(duration * 100))
+        for i in range(1, n + 1):
+            s = i / n; s = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
+            tg = {sd: (starts[sd][0] + s * (targets[sd][0] - starts[sd][0]), sl[sd](s).as_matrix()) for sd in targets}
+            q, _, _ = self.ik_dual(tg, iters=30, waist=waist); self.q_des = self._limit_step(q); time.sleep(duration / n)
+        q, ep, er = self.ik_dual(targets, iters=200, waist=waist); self.q_des = self._limit_step(q); time.sleep(settle)
+        return {sd: float(np.linalg.norm(self.palm_pose(None, sd)[0] - targets[sd][0])) for sd in targets}, er
 
     def move_palm(self, pos, R, duration=1.5, settle=0.3):
         from scipy.spatial.transform import Rotation as Rot, Slerp
@@ -196,25 +236,40 @@ class G1Revo2Real:
             s = i / n; s = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
             self.q_des = self._limit_step(q0 + s * (q_target - q0)); time.sleep(duration / n)
 
-    def set_hand(self, q6, duration=0.6):
-        q0 = self.hand.q_cmd.copy(); q6 = np.asarray(q6, float); n = max(2, int(duration * 50))
+    def set_hand(self, q6, duration=0.6, side="right"):
+        self.set_hands(**{side: q6}, duration=duration)
+
+    def set_hands(self, right=None, left=None, duration=0.6):
+        r0, l0 = self.hand.q_cmd.copy(), self.hand_l.q_cmd.copy()
+        r1 = r0 if right is None else np.asarray(right, float); l1 = l0 if left is None else np.asarray(left, float)
+        n = max(2, int(duration * 50))
         for i in range(1, n + 1):
-            self.hand.set_positions(q0 + i / n * (q6 - q0)); time.sleep(duration / n)
+            if right is not None:
+                self.hand.set_positions(r0 + i / n * (r1 - r0))
+            if left is not None:
+                self.hand_l.set_positions(l0 + i / n * (l1 - l0))
+            time.sleep(duration / n)
 
-    def tactile(self):
-        return self.hand.touch()
+    def tactile(self, side="right"):
+        return (self.hand if side == "right" else self.hand_l).touch()
 
-    def camera_frame(self):
+    def camera_frame(self, depth=False):
+        """RGB (+ depth aligned to colour, metres) from the head D435. VERIFY: depth scale / align on the robot."""
         import pyrealsense2 as rs
         if self._rs is None:
             self._rs = rs.pipeline(); cfg = rs.config()
             cfg.enable_stream(rs.stream.color, 640, 480, rs.format.rgb8, 30)
+            cfg.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 30)
             prof = self._rs.start(cfg)
             intr = prof.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
             self._K = np.array([[intr.fx, 0, intr.ppx], [0, intr.fy, intr.ppy], [0, 0, 1.0]])
+            self._depth_scale = prof.get_device().first_depth_sensor().get_depth_scale()
+            self._align = rs.align(rs.stream.color)
             for _ in range(15):
                 self._rs.wait_for_frames()            # auto-exposure settle
-        rgb = np.asanyarray(self._rs.wait_for_frames().get_color_frame().get_data()).copy()
+        frames = self._align.process(self._rs.wait_for_frames())
+        rgb = np.asanyarray(frames.get_color_frame().get_data()).copy()
+        dep = np.asanyarray(frames.get_depth_frame().get_data()).astype(np.float32) * self._depth_scale if depth else None
         self._sync_kin()
         if self.cam_extrinsics is None:               # model pose of the head camera (VERIFY with a calibration)
             c = self.m.camera("head_d435").id
@@ -223,4 +278,16 @@ class G1Revo2Real:
             tb = self.m.body("torso_link").id
             Tw = np.eye(4); Tw[:3, :3] = self.d.xmat[tb].reshape(3, 3); Tw[:3, 3] = self.d.xpos[tb]
             T = Tw @ self.cam_extrinsics; pos, R = T[:3, 3], T[:3, :3]
-        return CameraFrame(rgb=rgb, K=self._K, cam_pos=pos, cam_R=R)
+        return CameraFrame(rgb=rgb, K=self._K, cam_pos=pos, cam_R=R, depth=dep)
+
+    def arm_capsules(self, q=None):
+        self._sync_kin()
+        return self.kin.arm_capsules(self.q_meas.copy() if q is None else q)
+
+    def camera_pose(self, q=None):
+        self._sync_kin()
+        return self.kin.camera_pose(self.q_des if q is None else q)
+
+    def in_view(self, point, q=None, **kw):
+        self._sync_kin()
+        return self.kin.in_view(point, self.q_des if q is None else q, **kw)

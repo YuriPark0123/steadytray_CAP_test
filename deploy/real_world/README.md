@@ -8,6 +8,8 @@ MuJoCo 검증 결과: `sim2sim_eval/README.md` / HF `yrpark/steadytray-sim2sim-e
 | 파일 | 용도 |
 |---|---|
 | `tag16h5_id0_50mm.pdf` | 컵 윗면에 붙일 AprilTag (A4, 4장). 생성/검증: `make_tag_pdf.py` |
+| `tag16h5_id0_40mm_can.pdf` | CaP용 **캔 뚜껑** 태그 (ID0, 40 mm). policy 실행 시 config `camera.tag_size: 0.04` |
+| `tag16h5_id1_50mm_tray.pdf` | CaP용 **트레이** 태그 (ID1, 50 mm). 위치: `cap_pnp/task_config.py`의 `TRAY_TAG_OFFSET` |
 | `print/tray_holder_{left,right}_mm.stl` | 트레이 거치대 3D 프린트용 (원본 STL은 **미터 단위**라 mm로 변환해 둠) |
 | `setup_host.sh` | 노트북 환경 설치 (CMake 4 우회 포함) |
 | `hil_mujoco_test.py` | 실물 배포 스크립트 `deploy_real.py`를 MuJoCo 가짜 로봇에 붙여 돌리는 테스트 |

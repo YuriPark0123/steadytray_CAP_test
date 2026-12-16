@@ -48,3 +48,39 @@ def side_grasp_frame(approach_xy, roll_deg=ROLL_DEG):
 def palm_target(obj_centre, approach_xy, radius, roll_deg=ROLL_DEG):
     R = side_grasp_frame(approach_xy, roll_deg)
     return obj_centre - R @ offset(radius), R
+
+
+# ---------------------------------------------------------------- tray post handles (both hands), handle/README.md
+# Hand pose at the post: palms face each other (palm normal points to the tray centre line), thumb up, fingers forward
+# (wrist roll 0). In the hand-base frame the post axis sits at (x, z) = (21.5, 68) mm (README section 3); our palm
+# site is the palm surface at (14, 65) mm, so the nominal post axis is HANDLE_PRESS-adjusted below.
+# README: approach target 10 mm back (towards the robot) and 3 mm up from nominal, wait 45 mm outside with the fingers
+# ~30 % flexed, thumb first, then the four fingers.
+HANDLE_PRESS = 0.004          # post surface this far into the palm surface (compliant arm keeps it in contact)
+HANDLE_BACK = 0.010
+HANDLE_UP = 0.003
+HANDLE_ALONG = 0.003          # nominal post axis along the fingers from the palm site (68 - 65 mm)
+HANDLE_PRE_OUT = 0.045        # waiting distance outside the post (along -palm normal)
+HANDLE_CLEAR_OUT = 0.07       # descend this far outside (fingers open), clear of the cap (2.6 cm); 10 cm is out of reach
+HANDLE_CLEAR_UP = 0.06
+HANDLE_OPEN = [0.0, 0.0, 0.42, 0.42, 0.42, 0.42]    # fingers ~30 % flexed, thumb straight up (passes behind the cap)
+HANDLE_THUMB = [1.0, 0.8, 0.42, 0.42, 0.42, 0.42]   # thumb wraps the post first
+HANDLE_GRIP = [1.0, 0.8, 1.2, 1.2, 1.2, 1.2]        # then the four fingers (target past contact, force-limited)
+T_HANDLE_THUMB, T_HANDLE_GRIP = 1.0, 1.6
+# carry pose of the SteadyTray walking policy (handle/README.md): tray centre in the pelvis frame
+CARRY_TRAY_IN_PELVIS = (0.3928, 0.0, 0.0107)
+
+
+def handle_frame(tray_R, side):
+    """Palm rotation at the post handle for side 'left'/'right'. tray_R = tray rotation (x forward, z up)."""
+    s = 1 if side == "left" else -1
+    n = tray_R @ np.array([0.0, -s, 0.0]); f = tray_R[:, 0]
+    return np.column_stack([n, np.cross(f, n), f])
+
+
+def handle_palm_target(post_axis, tray_R, side, back=HANDLE_BACK, up=HANDLE_UP, press=HANDLE_PRESS):
+    """Palm-site target for gripping the post whose axis point (at hand-centre height) is post_axis."""
+    R = handle_frame(tray_R, side)
+    n, f, z = R[:, 0], R[:, 2], tray_R[:, 2]
+    from task_config import HANDLE
+    return post_axis - n * (HANDLE["post_r"] - press) - f * (HANDLE_ALONG + back) + z * up, R

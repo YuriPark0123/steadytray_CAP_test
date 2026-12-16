@@ -19,7 +19,7 @@
 | 손잡이 CAD·사양(동료 작업) | 이 저장소 `handle-post-spec` (`e62d54a`): `handle/README.md`, STL |
 | **이 문서의 작업** | 이 저장소 `handle-cap-clutter` (`handle-post-spec` 위) |
 | 다른 동료 브랜치(아직 합치지 않음, 내용 미확인) | 이 저장소 `cap-real-depth-walk` (`43e0029`): "Revo2 adapter, depth-based sizing, walking approach". `real_robot.py`의 Revo2 어댑터, 깊이 사용 부분이 이 브랜치와 겹칠 수 있다. 합칠 때 충돌 확인 필요 |
-| 영상·결과(공개) | HF dataset `yrpark/steadytray-sim2sim-eval`: `cap_handle/`(손잡이 들기 성공 영상 + 기록 + README), `real_world/`(태그 PDF 포함 실기 키트) |
+| 영상·결과(공개) | HF dataset `yrpark/steadytray-sim2sim-eval`: `cap_handle/`(README; `v3_1f1c3d7/`에 4.4 수정 후 공칭 + 방해물 성공 영상 4개와 방해 물체를 건드린 2개, 폴더 바로 밑은 일반화 전 코드의 참고 영상), `real_world/`(태그 PDF 포함 실기 키트) |
 
 ## 3. 새 서버에서 재개
 ```bash

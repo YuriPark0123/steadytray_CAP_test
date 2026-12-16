@@ -38,7 +38,7 @@ def grasp_and_check(obstacles):
         ok, plan = grasp_can(attempt, obstacles)
         if ok:
             seen = inspect_held('can')
-            if not seen['seen'] or (seen['tilt_deg'] <= 20 and seen['offset_err_mm'] <= 30):
+            if not seen['seen'] or (seen['tilt_deg'] <= 35 and seen['offset_err_mm'] <= 30):
                 log(f"in hand: {seen}")
                 return True
             log(f"can held badly ({seen}), putting it back and trying again")

@@ -218,19 +218,79 @@ class RobotAPI:
         {'seen', 'offset_err_mm' (vs the nominal grasp), 'tilt_deg'}."""
         p, R = self.robot.palm_pose(self.robot.q_des)
         self.move_palm(Pose(np.array([p[0], p[1], self.INSPECT_PALM[2]]), R), duration=1.2)
-        self.move_palm(Pose(self.INSPECT_PALM, R), duration=1.5)
-        self.robot.step(0.3)
-        info = self.detect(name)
+        # The tag is on the top face. Kept at the grasp orientation, a can that hangs ~25 deg in the hand shows the
+        # camera the back of its tag (view angle ~115 deg, never detected). Turn the palm so that the object axis
+        # assumed at the grasp points partly towards the camera, then try tilted variants until the tag is seen.
+        # The IK also turns the waist, and the head camera turns with it: predict (FK) where the tag lands in the
+        # image and at which angle it is seen for every candidate, and try the best predicted views first.
+        info = None
+        for pos, Rv in self._inspect_plan(R, name)[:4]:
+            self.move_palm(Pose(pos, Rv), duration=1.5)
+            self.robot.step(0.3)
+            info = self.detect(name)
+            if info is not None:
+                break
         pp, Rp = self.robot.palm_pose(self.robot.q_des)
+        axis_nom = R.T @ np.array([0, 0, 1.0])          # object axis in the palm frame if it sat as planned
         if info is None:
-            off = G.offset(C.OBJECT["radius"]); self.held[name] = (off, Rp.T @ np.array([0, 0, 1.0]))
+            off = G.offset(C.OBJECT["radius"]); self.held[name] = (off, axis_nom)
             out = dict(seen=False, offset_err_mm=None, tilt_deg=None)
         else:
-            off = Rp.T @ (info["pos"] - pp); self.held[name] = (off, Rp.T @ info["axis"])
+            off = Rp.T @ (info["pos"] - pp); ax = Rp.T @ info["axis"]; self.held[name] = (off, ax)
+            # tilt in the hand (vs the planned grasp), not in the world: the palm is turned for the view
+            tilt_hand = np.degrees(np.arccos(np.clip(ax @ axis_nom, -1, 1)))
             out = dict(seen=True, offset_err_mm=round(float(np.linalg.norm(off - G.offset(C.OBJECT["radius"]))) * 1000, 1),
-                       tilt_deg=round(float(info["tilt_deg"]), 1))
+                       tilt_deg=round(float(tilt_hand), 1))
+        # back to the grasp orientation: plan_place starts from the current palm orientation
+        self.move_palm(Pose(self.INSPECT_PALM, R), duration=1.5)
         self._log("inspect_held", name, out)
         return out
+
+    def _inspect_views(self, R, aim=0.6, tilt_deg=25.0):
+        """Palm orientations for reading the held object's top tag at INSPECT_PALM: the object axis (vertical at
+        the grasp, palm orientation R) turned `aim` of the way towards the head camera, then that view tilted by
+        +-tilt_deg about the horizontal axis across the view and about the view direction's horizontal part."""
+        from scipy.spatial.transform import Rotation as Rot
+        cam = self.robot.camera_pose()[0] if hasattr(self.robot, "camera_pose") else np.array([0.03, 0.02, 1.27])
+        top = self.INSPECT_PALM + [0, 0, 0.06]
+        v = (cam - top) / np.linalg.norm(cam - top)
+        z = np.array([0, 0, 1.0]); ax = np.cross(z, v); ang = np.arctan2(np.linalg.norm(ax), z @ v)
+        ax = ax / max(np.linalg.norm(ax), 1e-9)
+        R0 = Rot.from_rotvec(ax * ang * aim).as_matrix() @ R
+        h = np.array([v[0], v[1], 0.0]); h /= max(np.linalg.norm(h), 1e-9)
+        views = [R0]
+        for a in (ax, h):
+            for sg in (1, -1):
+                views.append(Rot.from_rotvec(a * np.radians(sg * tilt_deg)).as_matrix() @ R0)
+        return views
+
+    INSPECT_ALT = ([0.0, 0.0, 0.0], [0.0, 0.05, 0.0], [-0.03, 0.08, 0.02])   # offsets of INSPECT_PALM to try
+
+    def _inspect_plan(self, R, name="can"):
+        """(pos, R) candidates for inspect_held, best predicted tag view first. The object is assumed to sit as
+        planned at the grasp (axis vertical at palm orientation R); its real tilt (often ~25 deg) is unknown, so
+        views are ranked by the predicted angle between tag normal and camera ray among those inside the image."""
+        if not hasattr(self.robot, "in_view"):
+            return [(self.INSPECT_PALM, Rv) for Rv in self._inspect_views(R)]
+        axis_p = R.T @ np.array([0, 0, 1.0])
+        top_p = G.offset(C.OBJECT["radius"]) + axis_p * C.OBJECT["half_h"]
+        q0 = self.robot.q_des.copy(); out = []
+        for d in self.INSPECT_ALT:
+            pos = self.INSPECT_PALM + np.array(d)
+            for Rv in self._inspect_views(R):
+                q, ep, er = self.robot.ik(pos, Rv, q0=q0, iters=200)
+                if ep > 0.01:
+                    continue
+                pp, Rq = self.robot.palm_pose(q)
+                tag = pp + Rq @ top_p; n = Rq @ axis_p
+                _, inside = self.robot.in_view(tag, q, margin=60)
+                if not inside:
+                    continue
+                cam = self.robot.camera_pose(q)[0]
+                ang = np.degrees(np.arccos(np.clip(n @ (cam - tag) / np.linalg.norm(cam - tag), -1, 1)))
+                out.append((ang, pos, Rv))
+        out.sort(key=lambda o: o[0])
+        return [(p_, R_) for _, p_, R_ in out] or [(self.INSPECT_PALM, R)]
 
     def _path_clear(self, q_from, q_to, need=0.01, n=8, side="right", ignore=()):
         return min(self.robot.clearance(q_from + s_ * (q_to - q_from), side=side, ignore=ignore)
@@ -249,24 +309,33 @@ class RobotAPI:
         # the tray, so the can usually leaves the image for the last 10 cm. Prefer an approach that still sees it at
         # the pregrasp (refine_grasp() then corrects the grasp); otherwise go blind and check with inspect_held().
         options = []
+        # An object right behind the can can block the pregrasp 10 cm back (clutter eval s100 ep 5): if every
+        # backoff of an angle collides it is blocked, otherwise the longest clear backoff is used.
+        backoffs = [b for b in (G.PREGRASP_BACKOFF, 0.07, 0.05) if b <= G.PREGRASP_BACKOFF]
         for deg in cands:
             a = np.array([np.cos(np.radians(deg)), np.sin(np.radians(deg))])
             p, R = G.palm_target(obj["pos"], a, obj["radius"])
-            pre = p - R[:, 0] * G.PREGRASP_BACKOFF
-            errs, qs = [], []
-            q = q_now
-            for tgt in (pre, p, p + [0, 0, 0.10]):
-                q, ep, er = self.robot.ik(tgt, R, q0=q, iters=300)
-                errs.append(ep + 0.05 * er); qs.append(q)
-            e = max(errs)
-            if e > 0.01:
-                continue
-            if scene and not (self._path_clear(q_now, qs[0], 0.01) and min(self.robot.clearance(qq) for qq in qs) >= 0.008):
-                blocked.append(deg); continue
-            sees = self._sees(top, qs[0]) if hasattr(self.robot, "in_view") else False
-            options.append((not sees, cands.index(deg), e, deg, pre, p, R, qs[0], sees))
+            found = False; reach = False
+            for bi, bo in enumerate(backoffs):
+                pre = p - R[:, 0] * bo
+                errs, qs = [], []
+                q = q_now
+                for tgt in (pre, p, p + [0, 0, 0.10]):
+                    q, ep, er = self.robot.ik(tgt, R, q0=q, iters=300)
+                    errs.append(ep + 0.05 * er); qs.append(q)
+                e = max(errs)
+                if e > 0.01:
+                    continue
+                reach = True
+                if scene and not (self._path_clear(q_now, qs[0], 0.01) and min(self.robot.clearance(qq) for qq in qs) >= 0.008):
+                    continue
+                sees = self._sees(top, qs[0]) if hasattr(self.robot, "in_view") else False
+                options.append((not sees, cands.index(deg), bi, e, deg, pre, p, R, qs[0], sees))
+                found = True; break
+            if reach and not found:
+                blocked.append(deg)
         if options:
-            _, _, e, deg, pre, p, R, qpre, sees = min(options, key=lambda o: (o[0], o[1]))
+            _, _, _, e, deg, pre, p, R, qpre, sees = min(options, key=lambda o: (o[0], o[1], o[2]))
             best = GraspPlan(Pose(pre, R, q=qpre if scene else None), Pose(p, R), Pose(p + [0, 0, 0.10], R), float(deg), float(e),
                              obj_pos=np.array(obj["pos"]), waist_yaw=None)
             best.sees_at_pregrasp = bool(sees)
@@ -278,6 +347,11 @@ class RobotAPI:
         if best.ik_err > 0.02:
             self.fail(f"can at {np.round(obj['pos'], 3).tolist()} is out of reach (ik err {best.ik_err:.3f} m)")
         return best
+
+    # Score cut of plan_place: ~ IK error at the place pose + IK error 8 cm above it (move_palm accepts 1 cm each).
+    # 0.02 rejected every spot once inspect_held measured the real in-hand pose (nominal: 0.0202, ~25 deg tilt, 25 mm
+    # offset); executed at 0.03 the can stands at 0.1 deg on the tray.
+    PLACE_MAX_SCORE = 0.03
 
     def plan_place(self, tray, name="can", spot=None, clearance=-0.003, obstacles=None):
         """Plan placing the held object upright on the tray. spot = (x, y) in world or None for the most reachable
@@ -363,7 +437,7 @@ class RobotAPI:
             best = None; qplan = None
             q_now = self.robot.q_des.copy()
             for c_ in sorted(cand, key=lambda c: c[0])[:15]:
-                if c_[0] > 0.02:
+                if c_[0] > self.PLACE_MAX_SCORE:
                     break
                 qt, q2, qf = c_[6], c_[7], c_[8]
                 worst = min(self.robot.clearance(q_now + s_ * (qt - q_now)) for s_ in np.linspace(0, 1, 11))
@@ -381,7 +455,7 @@ class RobotAPI:
                               "pen", round(self._handle_clearance_penalty(tray, c_[8]), 3))
                 self.fail("no place spot on the tray that the hand reaches without touching a handle or the rim")
         score, g, palm, R, frac, tilt_deg = best
-        if score > 0.02:
+        if score > self.PLACE_MAX_SCORE:
             self.fail(f"no reachable place spot on the tray (best ik err {score:.3f})")
         a = R[:, 0]
         plan = PlacePlan(Pose(palm + [0, 0, 0.08], R), Pose(palm, R), Pose(palm - a * 0.08 + [0, 0, 0.02], R), np.asarray(g),

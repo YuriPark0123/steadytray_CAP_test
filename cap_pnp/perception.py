@@ -111,15 +111,25 @@ def depth_points(frame: CameraFrame, stride=2):
     return frame.cam_pos + pc @ frame.cam_R.T
 
 
-def tray_mask(pts, tray):
+# Margins of the tray model in the depth image. Depth noise (2 mm + 0.5 %, D435-like) and the ~1 % along-ray bias of
+# the tag pose spread rim points up to ~3 cm outside the outer rim and ~2 cm above it; with 15 / 12 mm they were left
+# as low "obstacles" between the can and the tray (blocked the side grasp in clutter eval s100 ep 0, 11).
+# 30 / 25 mm: 0 such boxes and 102/102 visible real objects still found on 24 clutter layouts (s100 + s200).
+TRAY_MASK_OUT = 0.03       # outward margin of the tray footprint (m)
+TRAY_MASK_RIM_Z = 0.025    # margin above the rim top (m)
+
+
+def tray_mask(pts, tray, out=None, rim_z=None):
     """Points that belong to the (known) tray model: floor, rim, post handles."""
+    out = TRAY_MASK_OUT if out is None else out
+    rim_z = TRAY_MASK_RIM_Z if rim_z is None else rim_z
     loc = (pts - tray["pos"]) @ tray["R"]
     hx, hy = tray["half_size"]
     ox, oy = C.TRAY.get("outer", (hx, hy))
-    inside = (np.abs(loc[:, 0]) < ox + 0.015) & (np.abs(loc[:, 1]) < oy + 0.015)
+    inside = (np.abs(loc[:, 0]) < ox + out) & (np.abs(loc[:, 1]) < oy + out)
     flat = (np.abs(loc[:, 0]) < hx - 0.005) & (np.abs(loc[:, 1]) < hy - 0.005)
     m = inside & (loc[:, 2] < 0.02)          # floor (+ tag pose error of a few mm)
-    m |= inside & ~flat & (loc[:, 2] < C.TRAY.get("rim_h", 0.0) + 0.012)
+    m |= inside & ~flat & (loc[:, 2] < C.TRAY.get("rim_h", 0.0) + rim_z)
     if C.TRAY_VARIANT != "flat":
         H = C.HANDLE
         for s in (1, -1):

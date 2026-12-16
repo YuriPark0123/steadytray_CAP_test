@@ -1,0 +1,311 @@
+"""CaP API for the full chain: RobotAPI (pick and place) + three carry functions.
+
+    align_to_tray()   walk (stock locomotion) until the tray is centred in front of the robot at carry distance
+    grasp_tray()      both hands to the handles, close, hand over to SteadyTray and lift
+    carry_walk(...)   velocity command to the policy while it balances the tray
+"""
+from dataclasses import replace
+
+import numpy as np
+
+import carry_config as K          # must precede api (switches task_config to the handle tray)
+import task_config as C
+from api import RobotAPI, TaskFailure, HOME_VIA_PALM, MIN_DESK_CLEAR
+from perception import tray_from_tag
+import grasp_config as G
+
+
+# where the place spot should be relative to the pelvis: the right arm sets the can down and backs off within its
+# range, the forearm passes ~4 cm left of the right handle, and the tray tag stays in the head camera's view
+PLACE_STANCE = (0.39, -0.04)
+
+
+class CarryAPI(RobotAPI):
+    vision_servo: bool = True      # False: the hand approach uses the simulator's tray pose instead of the camera
+
+    def _observe(self):
+        obs, frame = super()._observe()
+        # Depth locates the tag. Known dimensions and tag offsets are more reliable
+        # than fitting a rectangle to a tray partially cropped by the camera.
+        for tag in obs.values():
+            tag.pos -= tag.R[:, 2] * K.TAG_THICKNESS
+        if C.TAG_TRAY_ID in obs:
+            t = tray_from_tag(obs[C.TAG_TRAY_ID])
+            # Evaluation only. Ground truth is never fed back to the visual servo.
+            top, yaw = self.robot.tray_pose_gt()
+            self.robot.pose_errors.append([*(t["pos"] - top), t["yaw"] - yaw])
+        return obs, replace(frame, depth=None)
+
+    def detect(self, name):
+        info = super().detect(name)
+        if info is not None and name == "tray":       # never place an object on the handles / where the hands go
+            kp = K.keepout_points(info["pos"], info["yaw"])
+            old = info.get("blocked")
+            info["blocked"] = kp if old is None or not len(old) else np.vstack([old, kp])
+        return info
+
+    # objects go near the tray centre: clear of the rim and the handles, and inside the region the carrying policy
+    # was trained on (object 0..7 cm ahead of the tray centre, +-8 cm sideways)
+    def _spots(self, tray):
+        c, s = np.cos(tray["yaw"]), np.sin(tray["yaw"]); Rt = np.array([[c, -s], [s, c]])
+        loc = [(0.03, 0.02), (0.03, 0.0), (0.05, 0.02), (0.05, 0.0), (0.03, -0.03)]
+        return [Rt @ np.array(l) + tray["pos"][:2] for l in loc]
+
+    @staticmethod
+    def _clear_spot(tray, spot):
+        p = np.asarray(spot, float)
+        if p.shape != (2,) or not np.isfinite(p).all():
+            return False
+        c, s = np.cos(tray["yaw"]), np.sin(tray["yaw"])
+        local = np.array([[c, s], [-s, c]]) @ (p - tray["pos"][:2])
+        radius = C.OBJECT["radius"]
+        return (np.all(np.abs(local) + radius + K.RIM < tray["half_size"]) and
+                np.linalg.norm(p - tray["tag_xy"]) > radius + 0.04 and
+                np.min(np.linalg.norm(tray["blocked"] - p, axis=1)) > radius + 0.025)
+
+    def plan_place(self, tray, name="can", spot=None, clearance=-0.003):
+        if spot is not None:
+            self._fresh(tray, "the tray")
+            if not self._clear_spot(tray, spot):
+                self.fail("place spot overlaps a rim, handle or tag")
+            return super().plan_place(tray, name, spot, clearance)
+        probing, self._probing, last = self._probing, True, None
+        try:
+            for sp in self._spots(tray):
+                if not self._clear_spot(tray, sp):
+                    continue
+                try:
+                    plan = super().plan_place(tray, name, sp, clearance); break
+                except TaskFailure as e:
+                    last = e
+            else:
+                plan = None
+        finally:
+            self._probing = probing
+        if plan is None:
+            self.fail(f"no reachable spot near the tray centre ({last})")
+        return plan
+
+    def _stance_error(self, name, info):
+        if name != "tray":
+            return super()._stance_error(name, info)
+        g = self._spots(info)[0]
+        return g[0] - PLACE_STANCE[0], g[1] - PLACE_STANCE[1]
+
+    def release_object(self, name="can"):
+        """Release for the rimmed tray. RobotAPI.release_object presses the hand 4 cm down first; here the forearm
+        would land on the tray's near rim (3 cm high), lever the tray and drag the can along. Instead: thumb flexion
+        open, fingers open, slide the thumb clear before rotating it back, retreat and rise."""
+        r = self.robot
+        opt = r.m.opt; n = opt.noslip_iterations; opt.noslip_iterations = 0     # no-slip pass makes opening fingers stick
+        try:
+            q = list(G.SQUEEZE)
+            p, R = r.palm_pose(r.q_des); a = R[:, 0]
+            r.set_hand([q[0], 0.0] + q[2:], 0.4)
+            r.set_hand([q[0], 0, 0, 0, 0, 0], 0.6)
+            r.move_palm(p - a * 0.014 - R[:, 2] * 0.025, R, 0.6, settle=0.1)
+            r.set_hand(G.OPEN, 0.6); r.step(0.2)
+            r.move_palm(p - a * 0.06, R, 0.9, settle=0.1)
+            r.move_palm(p - a * 0.06 + [0, 0, 0.16], R, 1.0, settle=0.2)      # above the handle caps
+        finally:
+            opt.noslip_iterations = n
+        self.held.pop(name, None); self.holding = False
+        self._log("release_object", name, dict(touching=any(r.tactile().values())))
+
+    def go_ready(self):
+        r = self.robot
+        R = G.side_grasp_frame((0.5, 0.866))
+        q, _, _ = r.ik(HOME_VIA_PALM + np.array([0, 0, 0.05]), R, q0=r.home_q, iters=400)
+        r.move_joints(q, 1.0)
+        super().go_ready()
+
+    def go_home(self):
+        """Like RobotAPI.go_home, but the first pose is 8 cm higher: after placing, the usual ready pose is where
+        the right handle (13 cm tall) stands."""
+        r = self.robot; R = G.side_grasp_frame((0.5, 0.866))
+        q, _, _ = r.ik(np.array([0.20, -0.24, 0.98]), R, q0=r.home_q, iters=400); r.move_joints(q, 1.5)
+        q, _, _ = r.ik(HOME_VIA_PALM + np.array([0, 0, 0.05]), R, q0=r.q_des, iters=400); r.move_joints(q, 1.0)
+        r.move_joints(r.home_q, 1.5); self._log("go_home", None, None)
+
+    def approach(self, name="can", tries=3):
+        """For the tray: always stand where the place spot is in front of the right shoulder, so the forearm comes
+        in between the handles (reachable is not enough: the right handle is in the way from other stances)."""
+        if name != "tray" or not self.held:
+            return super().approach(name, tries)
+        for _ in range(tries + 1):
+            info = self.detect("tray")
+            if info is None:
+                self.fail("tray not visible")
+            dx, dy = self._stance_error("tray", info)
+            if abs(dx) < 0.03 and abs(dy) < 0.03:
+                self._log("approach", name, None); return info
+            self.log(f"tray place spot off by dx={dx:+.2f} dy={dy:+.2f}: walking")
+            cap_z = info["surface_z"] + K.PC + K.SLOT_H + K.CAP_T
+            safe_z = cap_z + max(C.OBJECT["half_h"], 0.045) + 0.020
+            z = self.robot.palm_pose(self.robot.q_des)[0][2]
+            if z < safe_z:
+                if not self.move_palm_relative(dz=safe_z - z):
+                    self.fail("cannot clear the handle caps")
+            self.walk(dx, dy)
+        self.fail("could not line up with the tray place spot")
+
+    # ------------------------------------------------------------------ carry stage
+    def align_to_tray(self, tol=0.015, tries=3):
+        """Walk until the tray centre is straight ahead at carry distance. Returns a fresh tray detection."""
+        if self.holding:
+            self.fail("align_to_tray: release the object first")
+        for _ in range(tries + 1):
+            tray = self.detect("tray")
+            if tray is None:
+                self.fail("tray not visible")
+            dx, dy = float(tray["pos"][0] - K.CARRY_TRAY_X), float(tray["pos"][1])
+            if abs(dx) < tol and abs(dy) < tol:
+                if abs(np.degrees(tray["yaw"])) > 5:
+                    self.fail(f"tray is rotated {np.degrees(tray['yaw']):.0f} deg: cannot reach both handles")
+                self.robot.move_joints(self.robot.home_q, 1.0)
+                self._log("align_to_tray", None, dict(dx=round(dx, 3), dy=round(dy, 3))); return tray
+            self.log(f"tray centre at {np.round(tray['pos'][:2], 3).tolist()}: walking dx={dx:+.3f} dy={dy:+.3f}")
+            # arms stay down (RobotAPI.walk raises the right hand to the ready pose, which is where the right
+            # handle is from this stance); the desk edge ends up 24 cm ahead, same as the carry stance needs
+            self.robot.move_joints(self.robot.home_q, 1.0)
+            dx, dy = np.clip([dx, dy], -0.3, 0.3)
+            if dx > 0 and (self.desk_edge is None or self.desk_edge - dx < MIN_DESK_CLEAR):
+                self.fail("insufficient desk clearance to align")
+            self.robot.walk(float(dx), float(dy), speed=0.10)
+            self.epoch += 1
+            if self.desk_edge is not None:
+                self.desk_edge -= dx
+        self.fail("could not line up with the tray")
+
+    def _tray_pose(self):
+        if self.vision_servo:
+            obs, _ = self._observe()
+            if C.TAG_TRAY_ID in obs:
+                t = tray_from_tag(obs[C.TAG_TRAY_ID], None)
+                self._tray_last = (np.asarray(t["pos"], float), float(t["yaw"])); self._tray_seen += 1
+            else:
+                self._tray_miss += 1
+            if self._tray_last is None or self._tray_miss > 2:
+                self.fail("lost the tray tag during grasp")
+            return self._tray_last
+        return self.robot.tray_pose_gt()
+
+    def _approach_path(self, top, yaw, raised=False):
+        """Try wider or more retracted paths when the rim, a cap or the desk blocks a link."""
+        r = self.robot
+        fwd = np.array([np.cos(yaw), np.sin(yaw), 0.0])
+
+        def targets(out, up, back):
+            poses = r.wrist_targets(top, yaw, out=out, up=up)
+            return {side: (p - fwd * back, R) for side, (p, R) in poses.items()}
+
+        for extra, back in ((0.0, 0.13), (0.01, 0.15), (0.02, 0.16)):
+            width = K.WAIT_OUT + extra
+            path, errors = [], []
+            if raised:
+                poses = [targets(width + 0.06, 0.10, 0.04), targets(width, 0.05, 0), targets(width, 0.02, 0)]
+                q = r.q_des
+            else:
+                poses = [targets(width + 0.16, 0.12, back)]
+                q = None
+            for pose in poses:
+                q, err = r.wrist_ik(pose, q0=q)
+                path.append(q)
+                errors.append(round(err, 5))
+            blocked = r.approach_obstacle(path, top, yaw)
+            self._log("grasp_tray_ik", dict(width=width), dict(errors=errors, obstacle=blocked))
+            if blocked is None and max(errors) <= 0.010:
+                return path, width
+        self.fail("no reachable collision-free path to the handle waiting poses")
+
+    def grasp_tray(self):
+        """Grasp both tray handles and lift the tray. The robot must stand lined up (align_to_tray()).
+        From here on the SteadyTray policy balances the robot; use carry_walk() to move."""
+        r = self.robot
+        if r.mode != "cap":
+            self.fail("grasp_tray: already carrying")
+        self._tray_seen = self._tray_miss = 0
+        self._tray_last = None
+        vis = self.vision_servo
+        if self.holding:
+            self.fail("grasp_tray: release the can first")
+        # Keep the base held until the fingers close around both posts.
+        r.caption = "hands to the handles"
+        top, yaw = self._tray_pose()
+        if np.linalg.norm(top[:2] - [K.CARRY_TRAY_X, 0]) > 0.025 or abs(np.degrees(yaw)) > 5:
+            self.fail("grasp_tray: call align_to_tray() first")
+        lift, _ = self._approach_path(top, yaw)
+        r.hand_des[:] = r.hand_des_l[:] = K.HANDLE_PRE
+        r.move_joints(lift[0], 2.0)
+        # Recompute IK with the measured floating-base pose after raising the arms.
+        path, width = self._approach_path(top, yaw, raised=True)
+        for q, duration in zip(path, (1.5, 1.2, 0.8)):
+            r.move_joints(q, duration)
+        top, yaw = self._tray_pose()
+        for _ in range(50):
+            err = r.servo_wrists(r.wrist_targets(top, yaw, out=width, up=0.02))
+            r.step(0.02)
+        if err > 0.015:
+            self.fail(f"hands cannot reach the handles (off by {err * 100:.1f} cm)")
+        r.caption = "grasping the handles"
+        r.m.opt.noslip_iterations = 0
+        for i in range(120):
+            if i % 10 == 0:
+                top, yaw = self._tray_pose()
+            out = width * (1 - np.clip((i - 30) / 60, 0, 1))
+            err = r.servo_wrists(r.wrist_targets(top, yaw, out=out), gain=0.16)
+            r.step(0.02)
+        if err > 0.010:
+            self.fail(f"wrist missed handle by {1000 * err:.1f} mm")
+        r.set_hands(K.HANDLE_CLOSE, 1.0, which=[0, 1]); r.step(0.1)
+        r.set_hands(K.HANDLE_CLOSE, 1.3, which=[2, 3, 4, 5]); r.step(0.3)
+        contacts = r.post_contacts()
+        if min(contacts) < 2:
+            self.fail(f"insufficient bilateral post contact: {contacts}")
+        # No base motion while inserting fingers. Release only after both hands close.
+        r.start_policy()
+        r.cmd[0] = K.LIFT_VX
+        # Lift: arm targets blend from the scripted pose to the policy's carry pose
+        r.caption = "lifting the tray"
+        z0 = r.state()["tray_z"]
+        n = int(K.T_LIFT / 0.02)
+        for i in range(n):
+            r.arm_w = (i + 1) / n; r.step(0.02)
+        r.cmd[:] = 0
+        r.step(1.0)
+        s = r.state()
+        self._log("grasp_tray", dict(vision=vis, seen=self._tray_seen, missed=self._tray_miss),
+                  dict(contacts=contacts, wrist_error_mm=round(err * 1000, 2), lifted_cm=round((s["tray_z"] - z0) * 100, 1), tray_tilt=s["tray_tilt"]))
+        if s["tray_z"] - z0 < 0.02 or min(s["post_contacts"]) == 0:
+            self.fail("the tray was not lifted")
+        if not s["can_on_tray"] or not all(row.can_on_tray for row in r.log):
+            self.fail("can lost during lift")
+        self.walk_start = len(r.log)
+        return True
+
+    def carry_walk(self, vx=0.0, vy=0.0, yaw_rate=0.0, seconds=2.0):
+        """Walk while carrying the tray: forward speed vx (m/s), sideways vy (m/s, left +), turn rate (rad/s, left +)
+        for `seconds`, then stop. Returns False on loss of balance, either grip or the can."""
+        r = self.robot
+        if r.mode != "policy" or not hasattr(self, "walk_start"):
+            self.fail("carry_walk: call grasp_tray() first")
+        vx, vy, yaw_rate = float(np.clip(vx, -0.5, 0.8)), float(np.clip(vy, -0.3, 0.3)), float(np.clip(yaw_rate, -0.8, 0.8))
+        r.caption = f"carry: vx={vx:+.1f} vy={vy:+.1f} yaw={yaw_rate:+.1f}"
+        if not np.isfinite([vx, vy, yaw_rate, seconds]).all() or seconds <= 0:
+            self.fail("invalid velocity or duration")
+        start = len(r.log)
+        r.cmd[:] = (vx, vy, yaw_rate)
+        try:
+            r.step(float(seconds))
+        finally:
+            r.cmd[:] = 0
+        r.step(0.5)
+        s = r.state()
+        up = all(row.stable() for row in r.log[start:])
+        self._log("carry_walk", dict(vx=vx, vy=vy, yaw_rate=yaw_rate, seconds=seconds), dict(carry_ok=up, **s))
+        return up
+
+    def namespace(self):
+        ns = super().namespace()
+        ns.update(align_to_tray=self.align_to_tray, grasp_tray=self.grasp_tray, carry_walk=self.carry_walk)
+        return ns

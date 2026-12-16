@@ -1,0 +1,116 @@
+"""One continuous MuJoCo simulation from CaP pick-and-place to SteadyTray walking.
+
+    python cap_pnp/run_chain.py --video chain.mp4
+    python cap_pnp/run_chain.py --policy exported/policy_post.pt --seed 4
+"""
+import argparse
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+
+import carry_config as K  # load the carry layout before build_scene
+import carry_scene
+import task_config as C
+import cap
+from carry_robot import G1CarrySim
+from carry_api import CarryAPI
+
+HERE = Path(__file__).resolve().parent
+INSTRUCTION = ("Place the can upright near the tray centre. Pick up the tray by both handles, "
+               "back away, turn around to the left, walk forward for 5 s and stop.")
+
+
+def layout(args):
+    offset = np.array([args.start_back, args.start_side])
+    tray = np.array(C.TRAY_XY)
+    yaw = C.TRAY_YAW
+    if args.seed is not None:
+        rng = np.random.default_rng(args.seed)
+        offset += rng.uniform([0, -0.02], [0.04, 0.02])
+        tray += rng.uniform([-0.005, -0.02], [0.005, 0.02])
+        yaw += np.radians(rng.uniform(-3, 3))
+        C.DESK["h"] = rng.uniform(0.725, 0.735)
+        C.OBJECT.update(radius=rng.uniform(0.030, 0.034), half_h=rng.uniform(0.055, 0.065),
+                        mass=rng.uniform(0.12, 0.20))
+    return dict(seed=args.seed, offset=offset.tolist(), tray_pos=(tray + offset).tolist(),
+                tray_yaw=float(yaw), desk_h=C.DESK["h"], obj_pos=(C.OBJECT_XY + offset).tolist(),
+                obj=C.OBJECT.copy())
+
+
+def summarize(sim, api, ok, err):
+    final = sim.state()
+    walk = sim.log[getattr(api, "walk_start", len(sim.log)):]
+    metrics = None
+    dist = 0.0
+    if walk:
+        xy = np.array([r.pelvis_xy for r in walk])
+        dist = float(np.max(np.linalg.norm(xy - xy[0], axis=1)))
+        tilt = np.array([r.tray_tilt for r in walk])
+        metrics = dict(tray_tilt_mean=round(float(tilt.mean()), 2), tray_tilt_max=float(tilt.max()),
+                       obj_tilt_max=max(r.can_tilt for r in walk), min_contacts=min(min(r.contacts) for r in walk),
+                       max_displacement_m=round(dist, 3), samples=len(walk))
+    errors = np.asarray(sim.pose_errors)
+    vision = None
+    if len(errors):
+        vision = dict(samples=len(errors), max_abs_xyz_mm=(np.max(abs(errors[:, :3]), axis=0)*1000).round(2).tolist(),
+                      max_yaw_deg=round(float(np.degrees(abs(errors[:, 3]).max())), 2))
+    # Independent of program termination. A no-op or an empty-handed walk cannot pass.
+    success = bool(ok and walk and dist > 0.20 and final["can_on_tray"] and min(final["post_contacts"])
+                   and all(r.stable() for r in walk))
+    return dict(success=success, program_ok=ok, error=err, sim_time=round(float(sim.d.time), 2),
+                final=final, carry=metrics, tray_vision=vision, desk_contacts=sorted(sim.desk_contacts),
+                timeline=[r._asdict() for r in sim.log[::25]], trace=api.trace)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--program", default=str(HERE / "programs/pick_place_carry.py"))
+    ap.add_argument("--backend", choices=["file", "anthropic"], default="file")
+    ap.add_argument("--model")
+    ap.add_argument("--instruction", default=INSTRUCTION)
+    ap.add_argument("--policy", help="JIT policy (default: carry_config.POLICY)")
+    ap.add_argument("--elbow-bias", type=float, default=K.ELBOW_BIAS, help="flexion correction in radians")
+    ap.add_argument("--video", type=Path)
+    ap.add_argument("--out", type=Path, default=HERE / "results/chain.json")
+    ap.add_argument("--start_back", type=float, default=0.0, help="metres behind the nominal stance")
+    ap.add_argument("--start_side", type=float, default=0.0, help="metres to the right")
+    ap.add_argument("--seed", type=int, help="randomize layout, desk height, can size and mass")
+    ap.add_argument("--gt_servo", action="store_true", help="diagnostic: use simulator tray pose for final approach")
+    args = ap.parse_args()
+    code, meta = cap.generate(args.instruction, args.backend, args.model, args.program,
+                              save_dir=HERE / "programs/generated", carry=True)
+    scene = layout(args)
+    with tempfile.TemporaryDirectory() as tmp:
+        xml = carry_scene.build(out=os.path.join(tmp, "scene.xml"), obj_pos=scene["obj_pos"],
+                                tray_pos=scene["tray_pos"], tray_yaw=scene["tray_yaw"], offset=scene["offset"])
+        sim = G1CarrySim(xml, stand=C.STAND, record=bool(args.video), policy_path=args.policy)
+        sim.elbow_bias = args.elbow_bias
+        try:
+            if args.video:
+                args.video.parent.mkdir(exist_ok=True, parents=True)
+                sim.start_video(str(args.video))
+            api = CarryAPI(sim)
+            api.vision_servo = not args.gt_servo
+            t0 = time.monotonic()
+            sim.step(0.5)
+            ok, err = cap.execute(code, api)
+            res = summarize(sim, api, ok, err)
+            res.update(noslip_iterations=sim.noslip, elbow_bias=sim.elbow_bias, layout=scene, program=meta, policy=args.policy or K.POLICY, vision_servo=api.vision_servo,
+                       wall=round(time.monotonic() - t0, 1))
+        finally:
+            sim.close()
+    args.out.parent.mkdir(exist_ok=True, parents=True)
+    args.out.write_text(json.dumps(res, indent=1, default=str) + "\n")
+    print(json.dumps({k: v for k, v in res.items() if k not in ("trace", "timeline")}, indent=1))
+    for t in api.trace:
+        if t["fn"] in ("align_to_tray", "grasp_tray", "carry_walk", "fail"):
+            print(t["fn"], t["args"], t["out"])
+    return 0 if res["success"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

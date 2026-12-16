@@ -96,12 +96,15 @@ class RobotAPI:
             self.fail(f"{what} was detected before the last walk(): call detect() again")
 
     # ------------------------------------------------------------------ perception
+    def _observe(self):
+        frame = self.robot.camera_frame()
+        return self._det.detect(frame), frame
+
     def detect(self, name):
         """Detect 'can' or 'tray' with the head camera. Returns a dict or None if not visible.
         can : {'pos': centre xyz, 'top': top-face centre, 'radius', 'height', 'tilt_deg'}
         tray: {'pos': top-surface centre xyz, 'yaw', 'half_size': (hx, hy), 'surface_z'}"""
-        frame = self.robot.camera_frame()
-        obs = self._det.detect(frame)
+        obs, frame = self._observe()
         tid = NAMES[name]
         if tid not in obs:
             self._log("detect", name, None); return None

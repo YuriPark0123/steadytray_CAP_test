@@ -1,7 +1,36 @@
 # G1 + Revo2: Code-as-Policy pick and place (MuJoCo 검증) — 2026-12-16
 
 과제: 책상 앞에 선 G1이 **오른손 BrainCo Revo2 Touch**로 책상 위 캔(뚜껑에 AprilTag)을 **옆에서 잡아**(위에서 잡기 금지)
-책상 위 트레이에 세워 놓는다. 이후 단계(손잡이 달린 트레이를 쥐고 finetune된 SteadyTray 정책으로 걷기)의 준비 과정이다.
+책상 위 트레이에 세워 놓는다. 기존 단일 팔 실험은 아래에 설명한다.
+
+## 캔 놓기부터 양손 운반까지 한 장면에서 실행
+
+저장소 루트에서 `g1_deploy` 환경을 사용한다. 기본 정책은 `exported/policy_9999.pt`다.
+
+```bash
+export MUJOCO_GL=egl
+python cap_pnp/test_carry.py
+python cap_pnp/run_chain.py --video chain.mp4 --out results/chain.json
+python cap_pnp/run_chain.py --program cap_pnp/programs/carry_right.py --out results/right.json
+python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/sweep
+```
+
+- `run_chain.py`의 기본 프로그램은 캔을 쟁반 중앙 부근에 놓고 양손으로 잡아 후진, 좌회전, 전진, 정지를 수행한다. `carry_right.py`는 정중앙에 놓고 오른쪽으로 돌아 짧게 걷는다. 둘 다 오프라인 예제다.
+- 기본값인 `--backend file`은 저장된 코드를 재생한다. 새 지시로 프로그램을 생성하려면 `ANTHROPIC_API_KEY`와 `CAP_MODEL`을 설정하고 `--backend anthropic --instruction "…"`을 쓴다. 외부 API에 프롬프트와 지시문을 전송하며 생성물은 `cap_pnp/programs/generated/`에 기록된다. AST 검사는 완전한 실행 격리를 제공하지 않는다.
+- `--seed N`으로 한 조건을 재현한다. 시작 위치는 뒤로 0~4 cm, 좌우 ±2 cm, 쟁반은 앞뒤 ±5 mm, 좌우 ±2 cm, yaw ±3°, 책상은 725~735 mm다. 캔 반지름은 30~34 mm, 높이는 110~130 mm, 질량은 120~200 g이다. 캔과 쟁반 치수는 주어진 값이다.
+- `--policy 경로`로 다른 TorchScript 정책을 시험한다. 기본 `--elbow-bias 0.14`는 기존 정책에서 하중에 따른 팔 처짐을 보정한다. 새 정책에서는 `--elbow-bias 0`도 비교한다.
+- `success`는 프로그램 정상 종료, 들기 2 cm 이상, 운반 중 골반 최대 변위 20 cm 초과 및 50 Hz 안정성 검사를 요구한다. 양 기둥 접촉 유지, 골반 높이 55 cm 초과, 쟁반 기울기 25° 미만, 캔 기울기 30° 미만, 캔 중심이 평평한 면 안쪽이고 바닥 높이 오차가 15 mm 미만인지 확인한다. 명령 경로를 정밀 추종했는지는 따로 평가해야 한다. 정상 통과 시 종료 코드 0이다.
+- `tray_vision`은 검출된 쟁반 포즈와 시뮬레이터 기준값의 최대 절대 오차다. `desk_contacts`는 50 Hz에서 관찰한 로봇과 책상의 접촉 링크다. `timeline`은 정책 전환부터 2 Hz로 저장하고 `carry`는 들어 올린 뒤 보행 구간만 집계한다.
+
+### 동작과 검증 범위
+
+머리 RGB-D에서 AprilTag 0과 1을 검출한다. 쟁반 태그 중심은 윗면 중심에서 전방 75 mm, 좌측 115 mm다. 깊이로 태그 중심을 구하고 태그 두께 0.6 mm를 보정한다. `--gt_servo`는 비교용으로 손잡이 접근에 시뮬레이터의 쟁반 자세를 쓴다.
+
+캔을 옮길 때 손잡이 캡보다 높게 들어 올린다. 양손 대기 자세까지는 별도 MuJoCo 데이터에서 각 관절 경로를 41점씩 검사한다. 책상, 테두리, 기둥 또는 캡에 닿으면 더 넓은 경로를 시도한다. 실제 접촉을 의도한 마지막 수평 삽입과 손가락 닫기는 검사 구간에서 제외한다. 각 기둥에 두 개 이상의 손 링크가 닿은 뒤 골반 고정을 풀고 2초에 걸쳐 팔 목표와 중력 보상을 보행 정책으로 전환한다. 쟁반과 캔은 접촉으로만 지지된다.
+
+시뮬레이션 전용이다. CaP 구간은 골반 고정과 환경 이동으로 기본 보행을 대신한다. 캔을 쥘 때는 기본 `CHAIN_NOSLIP=20`이며 놓기 동작 및 양손 삽입부터 보행 종료까지는 0이다. SteadyTray 정책에 들어가는 캔 관측은 시뮬레이터 자세로 계산한다. 실제 로봇의 카메라 지연, 촉각 판정, 제어기 전환을 검증하지 않았다.
+
+## 기존 단일 팔 실험
 
 - 환경: conda `g1_deploy` (Python 3.11.18, mujoco 3.2.6, numpy 2.4.6, scipy 1.17.1, opencv 5.1.0, apriltag), 헤드리스(EGL)
 - 모든 평가는 시드 고정이다. 같은 명령이면 같은 배치, 같은 결과가 나온다.

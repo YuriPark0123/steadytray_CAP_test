@@ -67,7 +67,7 @@ class TagDetector:
                     zc = np.median(z)
                     c = np.array([(d.center[0] - K[0, 2]) * zc / K[0, 0], (d.center[1] - K[1, 2]) * zc / K[1, 1], zc])
                     if len(pts) >= 50:                          # plane through the tag face: centre on the ray
-                        q0 = pts.mean(0); nn = np.linalg.svd(pts - q0)[2][2]
+                        q0 = pts.mean(0); nn = np.linalg.svd(pts - q0, full_matrices=False)[2][2]
                         ray = c / np.linalg.norm(c); c = ray * (nn @ q0) / (nn @ ray)
                     self.size_ratio[d.tag_id] = float(np.linalg.norm(c) / np.linalg.norm(pose[:3, 3]))
                     p_cam = CV2MJ @ c

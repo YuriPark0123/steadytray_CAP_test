@@ -45,7 +45,8 @@ class G1Revo2Sim:
         self.dt = self.m.opt.timestep
         self.decim = int(round(1.0 / control_hz / self.dt))
         m = self.m
-        self.robot_j = list(range(29))                               # G1 joints come first in the model
+        # the 29 G1 joints = joints of the G1 motors (actuators that are not Revo2 finger actuators), in motor order
+        self.robot_j = [int(m.actuator_trnid[a, 0]) for a in range(m.nu) if not m.actuator(a).name.startswith("rv2")]
         self.qadr = np.array([m.jnt_qposadr[j] for j in self.robot_j])
         self.vadr = np.array([m.jnt_dofadr[j] for j in self.robot_j])
         names = [m.joint(j).name for j in self.robot_j]

@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import task_config as C
 from perception import CameraFrame
+from timing_stats import FrameTiming, Timings
 
 ARM_SDK_TOPIC = "rt/arm_sdk"
 LOWSTATE_TOPIC = "rt/lowstate"
@@ -160,9 +161,11 @@ class Revo2Adapter:
 
 
 class G1Revo2Real:
-    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None):
+    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None, timing=False):
         # kinematic twin: same model and IK as the simulation, never stepped
         from robot import G1Revo2Sim
+        self.timing = Timings() if timing else None
+        self.last_frame_timing = None
         self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False)
         self.m, self.d = self.kin.m, self.kin.d
         self.names = [self.m.joint(j).name for j in range(29)]
@@ -201,6 +204,7 @@ class G1Revo2Real:
 
     def _loop(self, hz=100):
         dt = 1.0 / hz
+        last_publish = None
         while not self._stop:
             t0 = time.time()
             if not self.dry_run:
@@ -211,6 +215,11 @@ class G1Revo2Real:
                 self._cmd.motor_cmd[WEIGHT_IDX].q = float(self.weight)
                 self._cmd.crc = self._crc.Crc(self._cmd)
                 self._pub.Write(self._cmd)
+                if self.timing is not None:
+                    now = time.monotonic()
+                    if last_publish is not None:
+                        self.timing.samples["arm_publish_interval"].append((now - last_publish) * 1000)
+                    last_publish = now
             else:
                 self.q_meas[:] = self.q_des           # dry run: perfect tracking
             time.sleep(max(0.0, dt - (time.time() - t0)))
@@ -308,15 +317,31 @@ class G1Revo2Real:
 
     def set_hand(self, q6, duration=0.6):
         q0 = self.hand.q_cmd.copy(); q6 = np.asarray(q6, float); n = max(2, int(duration * 50))
+        timing = self.timing if self.hand.sdk is not None else None
         for i in range(1, n + 1):
+            if timing is not None:
+                start = time.monotonic()
             self.hand.set_positions(q0 + i / n * (q6 - q0))
+            if timing is not None:
+                timing.record("hand_write", start)
             time.sleep(duration / n)
             if self.grasp_monitor is not None:
+                if timing is not None:
+                    read_start = time.monotonic()
                 measured = self.hand.get_positions()
+                if timing is not None:
+                    timing.record("finger_read", read_start)
                 self.grasp_monitor.sample(time.monotonic(), self.hand.q_cmd, measured)
+            if timing is not None:
+                timing.record("hand_step", start)
 
     def tactile(self):
-        return self.hand.touch()
+        if self.timing is None or self.hand.sdk is None:
+            return self.hand.touch()
+        start = time.monotonic()
+        touch = self.hand.touch()
+        self.timing.record("touch_read", start)
+        return touch
 
     def camera_frame(self):
         import pyrealsense2 as rs
@@ -338,7 +363,10 @@ class G1Revo2Real:
             self._align = rs.align(rs.stream.color)
             for _ in range(15):
                 self._rs.wait_for_frames(5000)        # auto-exposure settle
-        fs = self._align.process(self._rs.wait_for_frames(5000))
+        frames = self._rs.wait_for_frames(5000)
+        if self.timing is not None:
+            self.last_frame_timing = FrameTiming.from_rgbd(frames, rs)
+        fs = self._align.process(frames)
         rgb = np.asanyarray(fs.get_color_frame().get_data()).copy()
         depth = np.asanyarray(fs.get_depth_frame().get_data()).astype(np.float32) * self._dscale
         self._sync_kin()

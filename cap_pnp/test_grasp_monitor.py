@@ -36,6 +36,7 @@ class MonitorTests(unittest.TestCase):
             hand.q_cmd = q
 
         r = G1Revo2Real.__new__(G1Revo2Real)
+        r.timing = None
         r.hand = hand = SimpleNamespace(SIM_MAX=Revo2Adapter.SIM_MAX, sdk=object(),
                                         q_cmd=np.zeros(6), set_positions=issue,
                                         get_positions=lambda: np.zeros(6),

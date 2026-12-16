@@ -6,7 +6,7 @@ Two control modes in ONE MuJoCo simulation:
   'policy' : the weld is off; the SteadyTray policy (50 Hz) drives all 29 joints with the deploy PD gains. Until the
              tray is lifted the arm targets are overridden (`arm_w` blends scripted -> policy).
 """
-import os, sys
+import os, sys, time
 from collections import deque
 from typing import NamedTuple
 import numpy as np
@@ -16,6 +16,7 @@ from scipy.spatial.transform import Rotation as Rot
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from timing_stats import summarize_ms
 import carry_config as K          # noqa: E402
 import task_config as C           # noqa: E402
 from robot import G1Revo2Sim, FINGERS   # noqa: E402
@@ -66,6 +67,9 @@ class G1CarrySim(G1Revo2Sim):
         self.weld = m.equality("base_weld").id
         self.pelvis, self.tray_b, self.obj_b = m.body("pelvis").id, m.body("tray").id, m.body("object").id
         self.mode, self.policy_path = "cap", policy_path
+        self.P = None
+        self._timing = {}
+        self._inference_ms = []
         self.cmd = np.zeros(3, np.float32)
         self.elbow_bias = K.ELBOW_BIAS
         self.caption = ""
@@ -109,14 +113,20 @@ class G1CarrySim(G1Revo2Sim):
             d.ctrl[self.act_hand] = self.hand_des
         d.ctrl[self.act_hand_l] = self.hand_des_l
 
-    def _policy_tick(self):
+    def _infer(self, frames, encoder_frames, previous):
         d, P = self.d, self.P
-        self.action, tgt = P["pr"].compute_policy_action(
-            policy=P["policy"], frame_stack=self.fs, qj=d.qpos[self.qadr].astype(np.float32),
+        return P["pr"].compute_policy_action(
+            policy=P["policy"], frame_stack=frames, qj=d.qpos[self.qadr].astype(np.float32),
             dqj=d.qvel[self.vadr].astype(np.float32), quat=d.qpos[3:7].astype(np.float32),
-            omega=d.qvel[3:6].astype(np.float32), cmd=self.cmd, previous_action=self.action, config=self.cfg,
+            omega=d.qvel[3:6].astype(np.float32), cmd=self.cmd, previous_action=previous, config=self.cfg,
             object_obs=P["get_object_pose"](d, self.m, C.OBJECT["half_h"]), policy_type="distillation",
-            encoder_frame_stack=self.efs)
+            encoder_frame_stack=encoder_frames)
+
+    def _policy_tick(self):
+        start = time.monotonic()
+        self.action, tgt = self._infer(self.fs, self.efs, self.action)
+        self._inference_ms.append((time.monotonic() - start) * 1000)
+        d = self.d
         tgt = np.asarray(tgt, float).copy()
         tgt[self.elbows] -= self.elbow_bias
         for side, A in self.arms.items():
@@ -126,9 +136,17 @@ class G1CarrySim(G1Revo2Sim):
         self.log.append(CarrySample(round(float(d.time), 2), st["tray_tilt"], st["obj_tilt"], st["obj_in_tray"], st["tray_z"],
                          st["pelvis_z"], st["can_on_tray"], st["post_contacts"], st["pelvis_xy"]))
 
-    def start_policy(self):
-        """Hand the legs and waist over to the SteadyTray policy and release the pelvis. Arms stay scripted."""
+    def _history(self):
+        return (deque([np.zeros(self.cfg.num_obs, np.float32)] * 5, maxlen=5),
+                deque([np.zeros(self.P["enc_dim"], np.float32)] * 32, maxlen=32))
+
+    def prepare_policy(self):
+        """Pay the import, deserialization and JIT costs before CaP. Discard all dummy history."""
+        if "warmup_ms" in self._timing:
+            return
+        t0 = time.monotonic()
         self.P = load_policy(self.policy_path)
+        self._timing["load_ms"] = round((time.monotonic() - t0)*1000, 3)
         cfg = self.cfg = self.P["cfg"]
         assert abs(cfg.simulation_dt - self.dt) < 1e-9
         default = np.asarray(cfg.default_angles[cfg.policy_to_robot], float).copy()   # robot order
@@ -136,12 +154,31 @@ class G1CarrySim(G1Revo2Sim):
             for j, i in zip(ARM_J, A["idx"]):
                 default[i] = K.ARM_CARRY[j] * (1 if side == "left" else K.MIRROR[j])
         cfg.default_angles[cfg.policy_to_robot] = default.astype(np.float32)          # carry pose = policy default
+        frames, encoder_frames = self._history()
+        action = np.zeros(cfg.num_actions, np.float32)
+        warmup = []
+        for _ in range(5):
+            start = time.monotonic()
+            action, target = self._infer(frames, encoder_frames, action)
+            warmup.append(round((time.monotonic()-start)*1000, 3))
+            if not np.all(np.isfinite(target)):
+                raise RuntimeError("non-finite SteadyTray warmup")
+        self._timing["warmup_ms"] = warmup
+
+    def timing_report(self):
+        if self.P is None:
+            return None
+        return dict(self._timing, inference=summarize_ms(self._inference_ms, self.cfg.control_dt * 1000))
+
+    def start_policy(self):
+        """Activate the prepared policy only after the caller verifies both hands."""
+        self.prepare_policy()  # legacy programs can also call this without preloading
+        cfg = self.cfg
         self.target = self.q_des.copy()
         self.arm_cmd = {s: self.q_des[A["idx"]].copy() for s, A in self.arms.items()}
         self.arm_w = 0.0
         self.action = np.zeros(cfg.num_actions, np.float32)
-        self.fs = deque([np.zeros(cfg.num_obs, np.float32)] * 5, maxlen=5)
-        self.efs = deque([np.zeros(self.P["enc_dim"], np.float32)] * 32, maxlen=32)
+        self.fs, self.efs = self._history()
         self._dec, self._pstep = int(cfg.control_decimation), 0
         self.d.eq_active[self.weld] = 0
         self.mode = "policy"

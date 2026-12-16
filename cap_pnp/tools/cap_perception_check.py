@@ -13,7 +13,8 @@ Usage:
   python cap_pnp/tools/cap_perception_check.py --net eth0 --save /tmp/x.png
   python cap_pnp/tools/cap_perception_check.py --no-dds        # robot off / no network: model stand pose
 """
-import argparse, os, sys, time, subprocess
+import argparse, json, os, sys, time, subprocess
+from pathlib import Path
 os.environ.setdefault("MUJOCO_GL", "egl")
 import numpy as np
 
@@ -23,6 +24,7 @@ sys.path.insert(0, CAP)
 
 import mujoco  # noqa: E402
 import cv2  # noqa: E402
+from timing_stats import FrameTiming, Timings  # noqa: E402
 import task_config as C  # noqa: E402
 from perception import CameraFrame, TagDetector, object_from_tag, tray_from_tag, measure_object  # noqa: E402
 
@@ -41,7 +43,13 @@ def main():
     ap.add_argument("--no-dds", action="store_true")
     ap.add_argument("--n", type=int, default=0, help="number of frames (0 = until Ctrl-C)")
     ap.add_argument("--save", default=None, help="save the last annotated frame here")
+    ap.add_argument("--timing-out", type=Path,
+                    help="sample without the display sleep and save camera timing statistics (requires --n)")
     args = ap.parse_args()
+    if args.timing_out and args.n <= 0:
+        ap.error("--timing-out requires a positive --n")
+    timing = Timings() if args.timing_out else None
+    can_seen = 0
 
     from robot import G1Revo2Sim
     kin = G1Revo2Sim(os.path.join(CAP, "assets", "scene.xml"), stand=C.STAND, record=False)
@@ -97,13 +105,19 @@ def main():
     k = 0
     try:
         while args.n == 0 or k < args.n:
-            fs = align.process(pipe.wait_for_frames(5000))
+            frames = pipe.wait_for_frames(5000)
+            if timing is not None:
+                stamp = FrameTiming.from_rgbd(frames, rs)
+            fs = align.process(frames)
             rgb = np.asanyarray(fs.get_color_frame().get_data()).copy()
             depth = np.asanyarray(fs.get_depth_frame().get_data()).astype(np.float32) * dscale
             d.qpos[kin.qadr] = q; mujoco.mj_kinematics(m, d)
+            mujoco.mj_camlight(m, d)
             pos, R = d.cam_xpos[cam].copy(), d.cam_xmat[cam].reshape(3, 3).copy()
             frame = CameraFrame(rgb=rgb, K=K, cam_pos=pos, cam_R=R, depth=depth)
             obs = det.detect(frame)
+            if timing is not None:
+                stamp.record_age(timing, "tag_scan")
             pz = d.xpos[pel]
             line = [f"cam z={pos[2]:.3f}"]
             if 0 in obs:
@@ -111,6 +125,9 @@ def main():
                 if ms is not None:
                     C.OBJECT["radius"], C.OBJECT["half_h"] = ms["radius"], ms["height"] / 2
                 o = object_from_tag(obs[0]); p = o["pos"] - pz * [1, 1, 0]
+                can_seen += 1
+                if timing is not None:
+                    stamp.record_age(timing, "can_pose")
                 line.append("can size " + (f"D={2000 * ms['radius']:.0f}mm H={1000 * ms['height']:.0f}mm" if ms else "n/a"))
                 line.append(f"CAN xyz=({p[0]:+.3f},{p[1]:+.3f},{o['pos'][2]:.3f}) top_z={o['top'][2]:.3f} "
                             f"tilt={o['tilt_deg']:.0f}deg m={obs[0].margin:.0f}")
@@ -136,11 +153,17 @@ def main():
                     cv2.putText(img, f"id{tid}", (int(u) + 8, int(v)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
                 cv2.imwrite(args.save, img)
             k += 1
-            time.sleep(0.2)
+            if timing is None:
+                time.sleep(0.2)
     except KeyboardInterrupt:
         pass
     finally:
         pipe.stop()
+        if timing is not None:
+            report = dict(frames=k, can_seen=can_seen, timing=timing.report())
+            args.timing_out.parent.mkdir(exist_ok=True, parents=True)
+            args.timing_out.write_text(json.dumps(report, indent=2) + "\n")
+            print(report)
 
 
 if __name__ == "__main__":

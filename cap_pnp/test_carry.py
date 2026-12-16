@@ -49,6 +49,25 @@ class CarryTests(unittest.TestCase):
             sim.log = [first, CarrySample(*bad), last]
             self.assertFalse(summarize(sim, api, True, None)["success"])
 
+    def test_warmup_keeps_base_supported_and_history_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            xml = carry_scene.build(out=str(Path(tmp) / "scene.xml"), tray_pos=C.TRAY_XY, obj_pos=C.OBJECT_XY)
+            sim = G1CarrySim(xml, stand=C.STAND)
+            self.addCleanup(sim.close)
+            before = sim.d.qpos.copy()
+            sim.prepare_policy()
+            self.assertEqual(sim.mode, "cap")
+            self.assertTrue(sim.d.eq_active[sim.weld])
+            self.assertEqual(sim.log, [])
+            self.assertEqual(len(sim.timing_report()["warmup_ms"]), 5)
+            self.assertIsNone(sim.timing_report()["inference"])
+            np.testing.assert_array_equal(sim.d.qpos, before)
+            with patch("carry_robot.load_policy", side_effect=AssertionError("unexpected reload")):
+                sim.start_policy()
+            self.assertFalse(np.any(sim.action))
+            self.assertFalse(np.any(sim.fs))
+            self.assertFalse(np.any(sim.efs))
+
     def test_handles(self):
         with tempfile.TemporaryDirectory() as tmp:
             xml = carry_scene.build(out=str(Path(tmp) / "scene.xml"), tray_pos=(K.CARRY_TRAY_X, 0), obj_pos=(0.4, -0.35))

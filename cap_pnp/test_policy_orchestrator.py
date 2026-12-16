@@ -67,13 +67,28 @@ class OrchestratorTests(unittest.TestCase):
         self.robot.log.append(SimpleNamespace(stable=lambda: True))
 
     @patch("astra_llm.generate")
+    def test_preplanned_never_calls_model_during_execution(self, model):
+        model.return_value = dict(text=PLAN, prompt="initial")
+        with tempfile.TemporaryDirectory() as tmp:
+            _, meta = language_carry.generate("운반", None, Path(tmp))
+        model.side_effect = AssertionError("unexpected call during motion")
+        self.api.lift_tray = self.simulate_lift
+        self.assertEqual(orchestrator.execute(self.api, self.skills, meta), (True, None))
+        model.assert_called_once()
+        decision, = meta["orchestration"]["decisions"]
+        self.assertEqual(decision["source"], "preplanned")
+        self.assertFalse(decision["model_call"])
+        self.assertEqual(decision["observation"]["post_contacts"], [6, 6])
+        self.skills.stop.assert_called_once()
+
+    @patch("astra_llm.generate")
     def test_selection_after_measured_grip(self, model):
         model.side_effect = [dict(text=PLAN, prompt="initial"),
                              dict(text='use_policy("steadytray")', prompt="next")]
         with tempfile.TemporaryDirectory() as tmp:
             _, meta = language_carry.generate("운반", None, Path(tmp))
         self.api.lift_tray = self.simulate_lift
-        self.assertEqual(orchestrator.execute(self.api, self.skills, meta), (True, None))
+        self.assertEqual(orchestrator.execute(self.api, self.skills, meta, handoff="live"), (True, None))
         self.assertEqual(model.call_count, 2)
         for call in model.call_args_list:
             for card in orchestrator.CATALOG.values():
@@ -90,10 +105,10 @@ class OrchestratorTests(unittest.TestCase):
     def test_no_lift_if_model_disagrees_or_fails(self, model):
         for code in ('use_policy("cap")', 'reject()', 'use_policy("steadytray")\nlift_tray()'):
             model.return_value = dict(text=code, prompt="test")
-            self.assertFalse(orchestrator.execute(self.api, self.skills, self.meta)[0])
+            self.assertFalse(orchestrator.execute(self.api, self.skills, self.meta, handoff="live")[0])
             self.assertFalse(self.meta["orchestration"]["decisions"][-1]["accepted"])
         model.side_effect = RuntimeError("unavailable")
-        self.assertFalse(orchestrator.execute(self.api, self.skills, self.meta)[0])
+        self.assertFalse(orchestrator.execute(self.api, self.skills, self.meta, handoff="live")[0])
         self.robot.start_policy.assert_not_called()
         self.skills.back_away.assert_not_called()
 
@@ -122,7 +137,7 @@ class OrchestratorTests(unittest.TestCase):
             self.state["post_contacts"] = [0, 6]
             return dict(text='use_policy("steadytray")', prompt="test")
         model.side_effect = dropped
-        ok, error = orchestrator.execute(self.api, self.skills, self.meta)
+        ok, error = orchestrator.execute(self.api, self.skills, self.meta, handoff="live")
         self.assertFalse(ok)
         self.assertIn("cannot hand off", error)
         model.assert_called_once()

@@ -81,6 +81,8 @@ def main():
     ap.add_argument("--backend", choices=["file", "anthropic", "astra", "local", "plan"],
                     help="default: astra via Codex for --instruction, otherwise file")
     ap.add_argument("--model")
+    ap.add_argument("--handoff", choices=["preplanned", "live"], default="preplanned",
+                    help="use the initial policy plan and local checks, or pause MuJoCo for live Astra reselection")
     ap.add_argument("--instruction", help="Astra selects policies from policy_catalog.json by default")
     ap.add_argument("--generate-only", action="store_true", help="print and save the program without moving")
     ap.add_argument("--policy", help="JIT policy (default: carry_config.POLICY)")
@@ -93,6 +95,8 @@ def main():
     ap.add_argument("--gt_servo", action="store_true", help="diagnostic: use simulator tray pose for final approach")
     args = ap.parse_args()
     backend = args.backend or ("astra" if args.instruction is not None else "file")
+    if args.handoff == "live" and backend != "astra":
+        ap.error("--handoff live requires Astra")
     if args.program and backend not in ("file", "plan"):
         ap.error("choose either a program to replay or an instruction to generate")
     if args.instruction is not None and backend in ("file", "plan"):
@@ -120,6 +124,8 @@ def main():
                                       save_dir=HERE / "programs/generated", carry=True)
     except (ValueError, SyntaxError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         ap.error(str(exc))
+    if "orchestration" in meta:
+        meta["handoff"] = args.handoff if backend == "astra" else "replay"
     execute = language_carry.execute if backend in ("astra", "local", "plan") else cap.execute
     if backend in ("astra", "local", "plan") or args.generate_only:
         print("Program:", meta.get("saved", args.program or backend), "\n" + code, flush=True)
@@ -140,15 +146,17 @@ def main():
             api = CarryAPI(sim)
             api.vision_servo = not args.gt_servo
             t0 = time.monotonic()
+            if any(stage["policy"] == "steadytray" for stage in meta.get("orchestration", {}).get("stages", [])):
+                sim.prepare_policy()
             sim.step(0.5)
             if "orchestration" in meta:
-                ok, err = orchestrator.execute(api, language_carry.CarrySkills(api), meta)
+                ok, err = orchestrator.execute(api, language_carry.CarrySkills(api), meta, handoff=args.handoff)
             else:
                 ok, err = execute(code, api)
             res = summarize(sim, api, ok, err, meta.get("orchestration", {}).get("goal", "carried"))
             res.update(noslip_iterations=sim.noslip, elbow_bias=sim.elbow_bias, layout=scene, program=meta,
                        policy=(args.policy or K.POLICY) if sim.mode == "policy" else None,
-                       vision_servo=api.vision_servo,
+                       vision_servo=api.vision_servo, timing=sim.timing_report(),
                        wall=round(time.monotonic() - t0, 1))
         finally:
             sim.close()

@@ -91,7 +91,8 @@ def confirm(meta, stage, observation):
     system = context(observation, stage["commands"])
     response = astra_llm.generate(system, meta["instruction"], meta["model"])
     code = response["text"].strip()
-    record = dict(observation=observation, code=code, latency_s=round(time.monotonic() - start, 2),
+    record = dict(source="live_selection", model_call=True, observation=observation, code=code,
+                  latency_s=round(time.monotonic() - start, 2),
                   prompt_hash=hashlib.sha256(response["prompt"].encode()).hexdigest(),
                   model=meta["model"], accepted=False)
     meta["orchestration"]["decisions"].append(record)
@@ -108,8 +109,10 @@ def confirm(meta, stage, observation):
     return policy
 
 
-def execute(api, skills, meta):
-    """Run validated stages. The simulation is paused during the second model call."""
+def execute(api, skills, meta, *, handoff="preplanned"):
+    """By default the LLM finishes before motion. Live reselection pauses MuJoCo."""
+    if handoff not in ("preplanned", "live"):
+        raise ValueError("unknown handoff mode")
     plan = meta["orchestration"]
     adapters = {
         "cap": dict(pick_can=api.pick_can, place_can=skills.place_can,
@@ -120,16 +123,23 @@ def execute(api, skills, meta):
                            walk_forward=lambda meters: skills.motion("walk_forward", meters)),
     }
     r = api.robot
-    live = meta["backend"] == "astra"
+    astra = meta["backend"] == "astra"
     try:
         for index, stage in enumerate(plan["stages"]):
             policy = stage["policy"]
-            source = "initial_plan" if live else "replay"
+            source = "initial_plan" if astra else "replay"
             if index:
+                t0 = time.monotonic()
                 observation = api.check_handoff()
-                if live:
+                if astra and handoff == "live":
                     source = "live_selection"
                     policy = confirm(meta, stage, observation)
+                else:
+                    if astra:
+                        source = "preplanned"
+                    plan["decisions"].append(dict(source=source, policy=policy, observation=observation,
+                                                  accepted=True, model_call=False,
+                                                  check_ms=round(1000 * (time.monotonic()-t0), 4)))
             start = float(r.d.time)
             print(f"[orchestrator t={start:.2f}] {source} -> {policy}", flush=True)
             api._log("select_policy", dict(source=source, policy=policy),

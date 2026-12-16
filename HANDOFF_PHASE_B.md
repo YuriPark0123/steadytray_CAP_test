@@ -173,14 +173,31 @@ python tools/cap_hand_test.py --side left --handle      # 포트/ID 다르면 --
 # 2) 인식만 (아무것도 안 보냄). 캔(ID0 40 mm)·쟁반(ID1 50 mm) 위치를 줄자와 비교
 python tools/cap_perception_check.py --net eth0 --save /tmp/view.png
 # 3) 전체 프로그램 dry-run: 모터 명령 없음, 실제 카메라로 인식·장애물·계획만
-python run_real.py --iface eth0 --dry-run --program programs/pick_can_place_tray_lift.py
+python run_real.py --iface eth0 --dry-run --program programs/pick_can_place_handle_tray.py
 # 4) 실제 실행: 서 있는 loco 모드, 속도 0, e-stop. 처음엔 방해 물체 없이 공칭 배치(캔 (0.40, -0.22), 쟁반 (0.41, 0.08))
-python run_real.py --iface eth0 --program programs/pick_can_place_tray_lift.py
+python run_real.py --iface eth0 --program programs/pick_can_place_handle_tray.py          # 손잡이 없이: 캔 단계만
+python run_real.py --iface eth0 --left-hand --program programs/pick_can_place_tray_lift.py  # 손잡이 + 왼손 확인 뒤
 ```
 - 결과(모든 API 호출 기록)는 `results/real_<시간>.json`.
 - 시뮬레이션에서 아는 위험: 캔이 손 안에서 23–29° 기울어 잡힌다(확인 단계가 재서 보정). 들고 있는 자세는 목표보다 2.5–3 cm 낮고, 옮기는 중 쟁반이 6.5°까지 기울었다가 보정된다. 머리 카메라는 잡기 마지막 ~10 cm에서 캔을 못 본다.
 - 팔 PD 이득(`real_robot.py` KP/KD)은 VERIFY: 부드럽게 시작.
 - 들고 난 뒤 SteadyTray 보행 정책으로 넘기는 연결은 아직 없다(시뮬레이션에서도 미시험).
+
+### 4.7 ID0 물체 크기를 바꿔 본 결과와 실기 안전 수정 (12-17, 서버 B)
+실기처럼 프로그램은 기본 캔만 알고 시작하고, 깊이로 크기를 잰다(시뮬레이션 카메라도 항상 깊이를 준다). 공칭 배치, 반지름 2.8/3.2/3.8/4.4/4.8 cm × 높이 12/20 cm × 150/450 g, 20개. 결과 `results/handle_object_size_sweep.json`.
+- 깊이 크기 측정: 반지름 ±1 mm, 높이 ±1 mm(한 건 9 mm).
+- **고친 버그**: `detect_obstacles()`가 크기를 재기 전(기본 캔 모델)으로 물체를 지워, 20 cm 물체의 윗부분과 r ≥ 4.4 cm의 가장자리가 물체 위 "장애물"로 남아 모든 접근이 막혔다(20개 중 16개). 이제 `detect_obstacles()`도 먼저 깊이로 크기를 잰다.
+- 수정 뒤: 끝까지 성공은 r 2.8 cm·12 cm(150, 450 g)와 r 3.2 cm·12 cm·450 g뿐(3/20). 나머지는 잡기·확인까지 가고 **놓을 때 쓰러진다**(쟁반 대비 ~90°) 또는 r ≥ 4.4 cm는 잡다가 넘어뜨린다.
+- 원인: 물체가 손 안에서 무게로 돈다. 공칭 캔: 쥘 때 6° → 10 cm 들면 12° → 0.93 m 20° → 확인 자세 25°. 기운 채로 내려놓으면 작은 캔은 다시 서지만 크거나 높은 물체는 넘어진다. 손가락·엄지 목표 각도를 더 굽혀도(1.1 → 1.41, 0.6 → 1.0) 기울기는 거의 같다(r 4.8 cm만 52 → 28°): 접촉에서 멈추므로 쥐는 힘이 늘지 않는다.
+- 실기에서는 손 힘·마찰이 달라 결과가 다를 수 있다. `tools/cap_hand_test.py`로 실제 물체를 쥐고 흔들어 보는 것이 먼저다.
+
+**손잡이가 아직 없는 실제 쟁반**: 손잡이는 인식하지 않고 쟁반 태그 + CAD로 위치를 계산한다. 캔 단계는 없는 기둥을 피해 계획할 뿐 동작은 같다(시뮬레이션에서 기둥을 뺀 쟁반으로 확인: 캔 놓기 성공). 손잡이 단계에서는 빈 공중을 쥐고 `handles_grasped()` False → 1회 재시도 → `fail`. 쟁반 크기와 태그 위치는 설정(350 × 470 mm, 30 mm 45° 테두리, 태그 (0.105, 0.160))과 같아야 한다.
+
+**실기 실행 수정**
+- `programs/pick_can_place_handle_tray.py`: 손잡이 쟁반 프로그램의 캔 단계만(손잡이·왼손 불필요). 손잡이 없는 지금은 이것으로 실험한다.
+- `run_real.py --left-hand`: 왼손은 이 옵션이 있을 때만 연다(포트/ID 미확인). 없으면 왼손 명령은 저장만 되고 촉각은 False.
+- 실제 실행이 끝나면(성공·실패 모두) 바로 팔 제어를 놓지 않는다(놓으면 팔이 보행 제어기 기본 자세로 휘둘려 쟁반·캔을 칠 수 있다). 쟁반을 들고 있으면 사람이 받친 뒤 Enter, 아니면 `safe_retract()`(손 펴기 → 양손 0.95 m 이상으로 수직 상승 → 양손 준비 자세 → 시작 자세) 뒤에 놓는다.
+- `close()`가 왼손 연결도 닫는다.
 
 ## 5. 다음에 할 일 (우선순위)
 1. **잡기 품질(이제 가장 큰 원인)**: 손 안 기울기 23–29°, 오프셋 ~25 mm가 매번 같다(`G.offset` 공칭 (18, 0, 20) mm, 실제 약 (28, 10–15, 0) mm, 손바닥 좌표). 이 때문에 쟁반이 공칭보다 멀면(x ≳ 0.43) 놓을 곳이 팔 밖이 된다(seed 200 ep 5: 모든 후보 IK 3–5 cm). 잡기 자세/손 모양(`grasp_config.py`, hand lab 스윕)으로 기울기를 줄이거나 최소한 `G.offset`을 실제값으로 맞춘다.

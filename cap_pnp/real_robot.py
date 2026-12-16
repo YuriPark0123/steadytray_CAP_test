@@ -171,7 +171,8 @@ class Revo2Adapter:
 
 
 class G1Revo2Real:
-    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None):
+    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None,
+                 left_hand=False):
         # kinematic twin: same model and IK as the simulation, never stepped
         from robot import G1Revo2Sim
         self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False)
@@ -180,7 +181,9 @@ class G1Revo2Real:
         self.q_lo, self.q_hi = self.kin.q_lo, self.kin.q_hi
         self.dry_run = dry_run
         self.hand = Revo2Adapter(dry_run=dry_run, side="right")
-        self.hand_l = Revo2Adapter(dry_run=dry_run, side="left")   # VERIFY: left port / slave id (see Revo2Adapter)
+        # left hand only when asked for (its port / slave id are not verified yet): otherwise commands are stored only,
+        # its touch reads False, so a two-hand stage fails at handles_grasped() instead of the whole run at start-up
+        self.hand_l = Revo2Adapter(dry_run=dry_run or not left_hand, side="left")
         self.q_meas = np.zeros(29); self.dq_meas = np.zeros(29)
         self._have_state = threading.Event()
         self.q_des = None; self.weight = 0.0
@@ -262,7 +265,7 @@ class G1Revo2Real:
 
     def close(self):
         self._stop = True; self._thr.join(timeout=1.0)
-        self.hand.close()
+        self.hand.close(); self.hand_l.close()
         if self._rs is not None:
             self._rs.stop()
 

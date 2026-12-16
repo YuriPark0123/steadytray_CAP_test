@@ -198,7 +198,16 @@ class RobotAPI:
         tray = tray_from_tag(obs_tags[C.TAG_TRAY_ID]) if C.TAG_TRAY_ID in obs_tags else self._last.get("tray")
         if self.holding_tray and self._tray_in_hands is not None:
             tray = self._tray_from_hands(obs_tags)
-        can = object_from_tag(obs_tags[C.TAG_OBJECT_ID]) if C.TAG_OBJECT_ID in obs_tags else None
+        can = None
+        if C.TAG_OBJECT_ID in obs_tags:
+            can = object_from_tag(obs_tags[C.TAG_OBJECT_ID])
+            # size the object from depth first (as detect() does): masking it with the default can model left the top
+            # of a 20 cm bottle / the rim of a r >= 4.4 cm cylinder as an "obstacle" on the object (every grasp blocked)
+            if not self.holding and can["tilt_deg"] < 15:
+                m = measure_object(frame, obs_tags[C.TAG_OBJECT_ID])
+                if m is not None:
+                    C.OBJECT["radius"], C.OBJECT["half_h"] = m["radius"], m["height"] / 2
+                    can = object_from_tag(obs_tags[C.TAG_OBJECT_ID])
         caps = self.robot.arm_capsules() if hasattr(self.robot, "arm_capsules") else ()
         out = obstacles_from_depth(frame, tray, can, caps)
         self.obstacles = out
@@ -770,6 +779,22 @@ class RobotAPI:
         if worst > 0.02:
             self.fail(f"tray handles out of reach (ik err {worst:.3f} m)")
         return plan
+
+    def safe_retract(self):
+        """End of a real run (not a program call): hands open, both palms straight up to >= 0.95 m (clear of the tray
+        rim, the posts and the can), then the two-hand ready pose and the start posture. Only when the tray is NOT
+        held: with the tray in the hands the operator has to take it first."""
+        if self.holding_tray:
+            raise TaskFailure("safe_retract: the tray is in the hands")
+        self.set_hand("open", 0.8, side="both")
+        tg = {}
+        for sd in ("left", "right"):
+            p, R = self.robot.palm_pose(self.robot.q_des, sd)
+            tg[sd] = (np.array([p[0], p[1], max(p[2], 0.95)]), R)
+        self.robot.move_palms(tg, 1.5, waist=True)
+        self.go_ready_both()
+        self.robot.move_joints(self.robot.home_q, 2.0)
+        self._log("safe_retract", None, None)
 
     def go_ready_both(self):
         """Raise both hands in front of the chest (joint space, clears the desk edge), palms facing each other."""

@@ -343,11 +343,20 @@ class G1Revo2Real:
     def move_palm_guarded(self, direction, max_dist=0.12, speed=0.04, stall=0.006):
         u = np.asarray(direction, float); u /= np.linalg.norm(u)
         p0, R = self.palm_pose(self.q_des); dt = 0.01
+        self.guard_stop = None
         for i in range(1, int(max_dist / speed / dt) + 1):
             tgt = p0 + u * speed * dt * i
-            q, _, _ = self.ik(tgt, R, iters=20); self.q_des = self._limit_step(q); time.sleep(dt)
+            q, ep, _ = self.ik(tgt, R, iters=20)
+            if ep > 0.004 and i > 5:                  # out of reach: a lag now would not be a contact
+                q, ep2, _ = self.ik(tgt, R, q0=self.q_des, iters=100)
+                if ep2 > 0.004:
+                    pm = self.palm_pose()[0]
+                    q, _, _ = self.ik(pm, R, iters=50); self.q_des = self._limit_step(q); time.sleep(0.15)
+                    self.guard_stop = "reach"; return False, float(np.dot(pm - p0, u))
+            self.q_des = self._limit_step(q); time.sleep(dt)
             pm = self.palm_pose()[0]
             if float(np.dot(tgt - pm, u)) > stall and i > 5:
+                self.guard_stop = "contact"
                 q, _, _ = self.ik(pm, R, iters=50); self.q_des = self._limit_step(q); time.sleep(0.15)
                 return True, float(np.dot(pm - p0, u))
         return False, max_dist

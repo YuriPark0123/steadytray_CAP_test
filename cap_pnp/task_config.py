@@ -58,6 +58,10 @@ else:   # tray 8 cm left of centre so the can beside it stays in the right hand'
 # Phase A (flat tray) used 0.1 / 0.5. With the handle tray the can has to go to the tray centre, beyond the right
 # arm's reach with a nearly fixed torso, so the torso may turn more.
 IK_WAIST_W, WAIST_YAW_LIM = (0.1, 0.5) if TRAY_VARIANT == "flat" else (0.5, 0.6)
+# Forward lean (waist pitch, rad). Handle tray: putting the object down at the tray centre (left of the body) with the
+# right hand needs ~0.5 rad; with 0.35 the place pose was 2-3 cm out of reach and the object was dropped from 1.5-4.5 cm.
+# G1 joint limit ~0.52. REAL ROBOT: a 29 deg lean while standing in loco mode; lower it if the balance suffers.
+WAIST_PITCH_MAX = 0.35 if TRAY_VARIANT == "flat" else 0.5
 
 # Standing posture held while manipulating (MuJoCo joint names); arms lowered beside the body
 STAND = {"left_hip_pitch_joint": -0.1, "right_hip_pitch_joint": -0.1, "left_knee_joint": 0.3, "right_knee_joint": 0.3,

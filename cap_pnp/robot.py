@@ -81,7 +81,7 @@ class G1Revo2Sim:
         # waist used only as needed: lean forward (pitch -0.05..0.35 rad), turn +-WAIST_YAW_LIM; motion cost 1/IK_WAIST_W
         import task_config as _C
         yl = getattr(_C, "WAIST_YAW_LIM", 0.5)
-        for n, (a, b) in {"waist_yaw_joint": (-yl, yl), "waist_pitch_joint": (-0.05, 0.35)}.items():
+        for n, (a, b) in {"waist_yaw_joint": (-yl, yl), "waist_pitch_joint": (-0.05, getattr(_C, "WAIST_PITCH_MAX", 0.35))}.items():
             i = names.index(n); self.q_lo[i], self.q_hi[i] = a, b
         ww = getattr(_C, "IK_WAIST_W", 0.1)
         self.ik_w = np.array([ww if "waist" in n else 1.0 for n in self.ik_names])   # inverse joint weights
@@ -428,12 +428,22 @@ class G1Revo2Sim:
         u = np.asarray(direction, float); u /= np.linalg.norm(u)
         p0, R = self.palm_pose(self.q_des)
         dt = 0.01; n = int(max_dist / speed / dt)
+        self.guard_stop = None
         for i in range(1, n + 1):
-            q, _, _ = self.ik(p0 + u * speed * dt * i, R, iters=20)
+            q, ep, _ = self.ik(p0 + u * speed * dt * i, R, iters=20)
+            if ep > 0.004 and i > 5:
+                # the target is out of the arm's reach: a lag here is not a contact (it used to be taken for one and
+                # the object was let go 1.5-4.5 cm above the tray)
+                q, ep2, _ = self.ik(p0 + u * speed * dt * i, R, q0=self.q_des, iters=100)
+                if ep2 > 0.004:
+                    pm = self.palm_pose(self.d.qpos[self.qadr].copy())[0]
+                    self.q_des = self.ik(pm, R, iters=50)[0]; self.step(0.15)
+                    self.guard_stop = "reach"; return False, float(np.dot(pm - p0, u))
             self.q_des = q; self.step(dt)
             pm = self.palm_pose(self.d.qpos[self.qadr].copy())[0]
             lag = float(np.dot(p0 + u * speed * dt * i - pm, u))
             if lag > stall and i > 5:
+                self.guard_stop = "contact"
                 travelled = float(np.dot(pm - p0, u))
                 q, _, _ = self.ik(pm, R, iters=50); self.q_des = q; self.step(0.15)
                 return True, travelled

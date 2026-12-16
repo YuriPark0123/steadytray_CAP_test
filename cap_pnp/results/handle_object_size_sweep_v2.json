@@ -1,0 +1,606 @@
+[
+ {
+  "tag": "nom",
+  "radius": 0.028,
+  "height": 0.12,
+  "mass": 0.15,
+  "meas_r": 0.0269,
+  "meas_h": 0.1204,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 0.9,
+  "can_tilt_rel": 0.0,
+  "carry_err": 0.0322,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 23.5,
+    "tilt_deg": 15.6
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.058
+    ],
+    "upright_correction": 0.0,
+    "planned_tilt_deg": 16.6,
+    "safe_tilt_deg": 19.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.028,
+  "height": 0.12,
+  "mass": 0.45,
+  "meas_r": 0.0271,
+  "meas_h": 0.1206,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 1.5,
+  "can_tilt_rel": 0.0,
+  "carry_err": 0.0328,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 20.8,
+    "tilt_deg": 8.5
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.058
+    ],
+    "upright_correction": 0.25,
+    "planned_tilt_deg": 7.0,
+    "safe_tilt_deg": 19.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.028,
+  "height": 0.2,
+  "mass": 0.15,
+  "meas_r": 0.0276,
+  "meas_h": 0.2001,
+  "ok": false,
+  "err": "TaskFailure: can is not standing on the tray",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.0,
+  "can_tilt_rel": 74.6,
+  "carry_err": 0.1218,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 28.2,
+    "tilt_deg": 23.7
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.058
+    ],
+    "upright_correction": 0.7,
+    "planned_tilt_deg": 7.4,
+    "safe_tilt_deg": 9.4
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.028,
+  "height": 0.2,
+  "mass": 0.45,
+  "meas_r": 0.0271,
+  "meas_h": 0.2022,
+  "ok": false,
+  "err": "TaskFailure: can fell over while lifting the tray",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 3.27,
+  "can_tilt_rel": 77.5,
+  "carry_err": 0.0354,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 25.7,
+    "tilt_deg": 19.8
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.419,
+     0.08
+    ],
+    "upright_correction": 0.55,
+    "planned_tilt_deg": 9.3,
+    "safe_tilt_deg": 9.5
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.032,
+  "height": 0.12,
+  "mass": 0.15,
+  "meas_r": 0.0312,
+  "meas_h": 0.1203,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 0.97,
+  "can_tilt_rel": 0.1,
+  "carry_err": 0.0307,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 27.9,
+    "tilt_deg": 26.3
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.419,
+     0.123
+    ],
+    "upright_correction": 0.25,
+    "planned_tilt_deg": 20.4,
+    "safe_tilt_deg": 22.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.032,
+  "height": 0.12,
+  "mass": 0.45,
+  "meas_r": 0.031,
+  "meas_h": 0.1201,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 1.17,
+  "can_tilt_rel": 0.0,
+  "carry_err": 0.0313,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 21.0,
+    "tilt_deg": 14.2
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.058
+    ],
+    "upright_correction": 0.25,
+    "planned_tilt_deg": 11.2,
+    "safe_tilt_deg": 22.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.032,
+  "height": 0.2,
+  "mass": 0.15,
+  "meas_r": 0.0316,
+  "meas_h": 0.2,
+  "ok": false,
+  "err": "TaskFailure: can not visible",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1218,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 31.5,
+    "tilt_deg": 30.2
+   }
+  ],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.032,
+  "height": 0.2,
+  "mass": 0.45,
+  "meas_r": 0.0316,
+  "meas_h": 0.2,
+  "ok": false,
+  "err": "TaskFailure: can is not standing on the tray",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 77.4,
+  "carry_err": 0.122,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 25.9,
+    "tilt_deg": 22.5
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.439,
+     0.08
+    ],
+    "upright_correction": 0.55,
+    "planned_tilt_deg": 10.5,
+    "safe_tilt_deg": 11.5
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.038,
+  "height": 0.12,
+  "mass": 0.15,
+  "meas_r": 0.0396,
+  "meas_h": 0.1254,
+  "ok": false,
+  "err": "TaskFailure: could not grasp the can",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1285,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 34.9,
+    "tilt_deg": 34.5
+   },
+   {
+    "seen": true,
+    "offset_err_mm": 35.3,
+    "tilt_deg": 36.1
+   },
+   {
+    "seen": true,
+    "offset_err_mm": 34.8,
+    "tilt_deg": 36.2
+   }
+  ],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.038,
+  "height": 0.12,
+  "mass": 0.45,
+  "meas_r": 0.0372,
+  "meas_h": 0.1206,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 1.01,
+  "can_tilt_rel": 0.0,
+  "carry_err": 0.0324,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 23.9,
+    "tilt_deg": 21.3
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.08
+    ],
+    "upright_correction": 0.0,
+    "planned_tilt_deg": 21.8,
+    "safe_tilt_deg": 26.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.038,
+  "height": 0.2,
+  "mass": 0.15,
+  "meas_r": 0.0376,
+  "meas_h": 0.2,
+  "ok": false,
+  "err": "TaskFailure: can not visible",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1215,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 33.4,
+    "tilt_deg": 34.0
+   }
+  ],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.038,
+  "height": 0.2,
+  "mass": 0.45,
+  "meas_r": 0.0376,
+  "meas_h": 0.2,
+  "ok": false,
+  "err": "TaskFailure: can is not standing on the tray",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 78.6,
+  "carry_err": 0.1205,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 22.8,
+    "tilt_deg": 20.5
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.439,
+     0.08
+    ],
+    "upright_correction": 0.4,
+    "planned_tilt_deg": 12.7,
+    "safe_tilt_deg": 14.6
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.044,
+  "height": 0.12,
+  "mass": 0.15,
+  "meas_r": 0.0436,
+  "meas_h": 0.1196,
+  "ok": false,
+  "err": "TaskFailure: can not visible",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1244,
+  "inspect": [],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.044,
+  "height": 0.12,
+  "mass": 0.45,
+  "meas_r": 0.0436,
+  "meas_h": 0.1195,
+  "ok": false,
+  "err": "TaskFailure: did not feel the tray while lowering the can",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.02,
+  "can_tilt_rel": 113.9,
+  "carry_err": 0.1241,
+  "inspect": [
+   {
+    "seen": false,
+    "offset_err_mm": null,
+    "tilt_deg": null
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.058
+    ],
+    "upright_correction": 0.25,
+    "planned_tilt_deg": 0.7,
+    "safe_tilt_deg": 30.1
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.044,
+  "height": 0.2,
+  "mass": 0.15,
+  "meas_r": 0.0435,
+  "meas_h": 0.1999,
+  "ok": false,
+  "err": "TaskFailure: can not visible",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 88.9,
+  "carry_err": 0.1219,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 40.0,
+    "tilt_deg": 39.6
+   }
+  ],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.044,
+  "height": 0.2,
+  "mass": 0.45,
+  "meas_r": 0.0438,
+  "meas_h": 0.1997,
+  "ok": true,
+  "err": null,
+  "success_lift": true,
+  "clean": true,
+  "tray_tilt": 0.25,
+  "can_tilt_rel": 0.0,
+  "carry_err": 0.0319,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 25.6,
+    "tilt_deg": 24.4
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.439,
+     0.08
+    ],
+    "upright_correction": 0.4,
+    "planned_tilt_deg": 15.0,
+    "safe_tilt_deg": 17.5
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.048,
+  "height": 0.12,
+  "mass": 0.15,
+  "meas_r": 0.0475,
+  "meas_h": 0.1195,
+  "ok": false,
+  "err": "TaskFailure: can not visible",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1671,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 61.2,
+    "tilt_deg": 51.9
+   }
+  ],
+  "place": []
+ },
+ {
+  "tag": "nom",
+  "radius": 0.048,
+  "height": 0.12,
+  "mass": 0.45,
+  "meas_r": 0.0475,
+  "meas_h": 0.1195,
+  "ok": false,
+  "err": "TaskFailure: did not feel the tray while lowering the can",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1252,
+  "inspect": [
+   {
+    "seen": false,
+    "offset_err_mm": null,
+    "tilt_deg": null
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.459,
+     0.015
+    ],
+    "upright_correction": 0.55,
+    "planned_tilt_deg": 0.4,
+    "safe_tilt_deg": 32.5
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.048,
+  "height": 0.2,
+  "mass": 0.15,
+  "meas_r": 0.0473,
+  "meas_h": 0.1998,
+  "ok": false,
+  "err": "TaskFailure: can is not standing on the tray",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1217,
+  "inspect": [
+   {
+    "seen": false,
+    "offset_err_mm": null,
+    "tilt_deg": null
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.399,
+     0.058
+    ],
+    "upright_correction": 0.0,
+    "planned_tilt_deg": 1.0,
+    "safe_tilt_deg": 19.4
+   }
+  ]
+ },
+ {
+  "tag": "nom",
+  "radius": 0.048,
+  "height": 0.2,
+  "mass": 0.45,
+  "meas_r": 0.0474,
+  "meas_h": 0.1999,
+  "ok": false,
+  "err": "TaskFailure: did not feel the tray while lowering the can",
+  "success_lift": false,
+  "clean": false,
+  "tray_tilt": 0.01,
+  "can_tilt_rel": 90.0,
+  "carry_err": 0.1217,
+  "inspect": [
+   {
+    "seen": true,
+    "offset_err_mm": 24.2,
+    "tilt_deg": 22.4
+   }
+  ],
+  "place": [
+   {
+    "spot": [
+     0.479,
+     0.08
+    ],
+    "upright_correction": 0.4,
+    "planned_tilt_deg": 13.8,
+    "safe_tilt_deg": 19.4
+   }
+  ]
+ }
+]

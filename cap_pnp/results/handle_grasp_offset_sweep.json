@@ -1,0 +1,466 @@
+[
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": -0.02,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": -0.02,
+  "oz": 0.01,
+  "tilt_lift": 9.1,
+  "tilt_inspect": 15.3,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 18.2,
+   "tilt_deg": 13.0
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": -0.02,
+  "oz": 0.02,
+  "tilt_lift": 10.3,
+  "tilt_inspect": 16.7,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 31.3,
+   "tilt_deg": 14.1
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": -0.02,
+  "oz": 0.03,
+  "tilt_lift": 15.0,
+  "tilt_inspect": 30.4,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 49.1,
+   "tilt_deg": 28.3
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.0,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.0,
+  "oz": 0.01,
+  "tilt_lift": 9.3,
+  "tilt_inspect": 15.2,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 15.0,
+   "tilt_deg": 12.9
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.0,
+  "oz": 0.02,
+  "tilt_lift": 8.1,
+  "tilt_inspect": 15.2,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 27.0,
+   "tilt_deg": 12.3
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.0,
+  "oz": 0.03,
+  "tilt_lift": 14.1,
+  "tilt_inspect": 29.9,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 40.6,
+   "tilt_deg": 27.7
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.02,
+  "oz": 0.0,
+  "tilt_lift": 107.8,
+  "tilt_inspect": 123.2,
+  "meas": {
+   "seen": false,
+   "offset_err_mm": null,
+   "tilt_deg": null
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.02,
+  "oz": 0.01,
+  "tilt_lift": 9.1,
+  "tilt_inspect": 14.8,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 16.3,
+   "tilt_deg": 12.4
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.02,
+  "oz": 0.02,
+  "tilt_lift": 7.2,
+  "tilt_inspect": 14.4,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 24.3,
+   "tilt_deg": 11.5
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.028,
+  "h": 0.2,
+  "m": 0.45,
+  "oy": 0.02,
+  "oz": 0.03,
+  "tilt_lift": 11.6,
+  "tilt_inspect": 26.3,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 30.8,
+   "tilt_deg": 23.8
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": -0.02,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": -0.02,
+  "oz": 0.01,
+  "tilt_lift": 17.9,
+  "tilt_inspect": 24.7,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 21.3,
+   "tilt_deg": 22.1
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": -0.02,
+  "oz": 0.02,
+  "tilt_lift": 12.2,
+  "tilt_inspect": 26.7,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 30.5,
+   "tilt_deg": 23.7
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": -0.02,
+  "oz": 0.03,
+  "tilt_lift": 16.9,
+  "tilt_inspect": 32.1,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 46.5,
+   "tilt_deg": 29.2
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.0,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.0,
+  "oz": 0.01,
+  "tilt_lift": 19.4,
+  "tilt_inspect": 26.6,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 18.1,
+   "tilt_deg": 24.1
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.0,
+  "oz": 0.02,
+  "tilt_lift": 12.8,
+  "tilt_inspect": 24.9,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 23.9,
+   "tilt_deg": 22.9
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.0,
+  "oz": 0.03,
+  "tilt_lift": 24.0,
+  "tilt_inspect": 36.0,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 39.6,
+   "tilt_deg": 34.4
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.02,
+  "oz": 0.0,
+  "err": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [])"
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.02,
+  "oz": 0.01,
+  "err": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [])"
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.02,
+  "oz": 0.02,
+  "err": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45])"
+ },
+ {
+  "r": 0.032,
+  "h": 0.12,
+  "m": 0.15,
+  "oy": 0.02,
+  "oz": 0.03,
+  "err": "TaskFailure: no side grasp that is reachable and clear of obstacles (blocked: [60, 45])"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": -0.02,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": -0.02,
+  "oz": 0.01,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": -0.02,
+  "oz": 0.02,
+  "tilt_lift": 17.9,
+  "tilt_inspect": 37.4,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 33.4,
+   "tilt_deg": 31.6
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": -0.02,
+  "oz": 0.03,
+  "tilt_lift": 15.6,
+  "tilt_inspect": 38.1,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 45.8,
+   "tilt_deg": 32.0
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.0,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.0,
+  "oz": 0.01,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.0,
+  "oz": 0.02,
+  "tilt_lift": 21.0,
+  "tilt_inspect": 39.2,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 28.5,
+   "tilt_deg": 35.1
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.0,
+  "oz": 0.03,
+  "tilt_lift": 15.8,
+  "tilt_inspect": 38.3,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 35.6,
+   "tilt_deg": 32.0
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.02,
+  "oz": 0.0,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.02,
+  "oz": 0.01,
+  "err": "TaskFailure: can not visible"
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.02,
+  "oz": 0.02,
+  "tilt_lift": 25.0,
+  "tilt_inspect": 46.5,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 26.8,
+   "tilt_deg": 42.3
+  },
+  "grasped": true,
+  "err": "Stop: "
+ },
+ {
+  "r": 0.04,
+  "h": 0.16,
+  "m": 0.3,
+  "oy": 0.02,
+  "oz": 0.03,
+  "tilt_lift": 19.7,
+  "tilt_inspect": 40.4,
+  "meas": {
+   "seen": true,
+   "offset_err_mm": 28.4,
+   "tilt_deg": 36.2
+  },
+  "grasped": true,
+  "err": "Stop: "
+ }
+]

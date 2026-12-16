@@ -291,7 +291,9 @@ class RobotAPI:
             info = self.detect(name)
             if info is not None:
                 break
-        pp, Rp = self.robot.palm_pose(self.robot.q_des)
+        # measured palm (joint encoders), not the commanded one: under the object's weight the wrist sags several
+        # degrees, which was put into the in-hand tilt and made the planned correction ~10 deg short
+        pp, Rp = self.robot.palm_pose()
         axis_nom = R.T @ np.array([0, 0, 1.0])          # object axis in the palm frame if it sat as planned
         if info is None:
             off = G.offset(C.OBJECT["radius"]); self.held[name] = (off, axis_nom)
@@ -410,10 +412,16 @@ class RobotAPI:
             self.fail(f"can at {np.round(obj['pos'], 3).tolist()} is out of reach (ik err {best.ik_err:.3f} m)")
         return best
 
-    # Score cut of plan_place: ~ IK error at the place pose + IK error 8 cm above it (move_palm accepts 1 cm each).
-    # 0.02 rejected every spot once inspect_held measured the real in-hand pose (nominal: 0.0202, ~25 deg tilt, 25 mm
-    # offset); executed at 0.03 the can stands at 0.1 deg on the tray.
-    PLACE_MAX_SCORE = 0.03
+    # Score cut of plan_place: ~ IK error at the place pose + IK error 8 cm above it. (A cut of 0.03 once let through
+    # place poses 2-3 cm out of reach; the guarded descent then stalled in the air and the object was dropped.
+    # The place pose is now checked on its own, PLACE_MAX_EP, with the waist allowed to lean to WAIST_PITCH_MAX.)
+    PLACE_MAX_SCORE = 0.02
+    PLACE_MAX_EP = 0.006       # IK error allowed at the place pose and 1 cm below it
+
+    PLACE_TIP_MARGIN = 6.0     # deg below the tipping angle atan(radius / half height) at release
+
+    def _safe_place_tilt(self):
+        return float(np.degrees(np.arctan2(C.OBJECT["radius"], C.OBJECT["half_h"]))) - self.PLACE_TIP_MARGIN
 
     def plan_place(self, tray, name="can", spot=None, clearance=-0.003, obstacles=None):
         """Plan placing the held object upright on the tray. spot = (x, y) in world or None for the most reachable
@@ -431,7 +439,7 @@ class RobotAPI:
         from scipy.spatial.transform import Rotation as Rot
         v = np.cross(axis, [0, 0, 1.0]); sv = np.linalg.norm(v); ang = np.arctan2(sv, axis[2])
         R_opts = []
-        for frac in (1.0, 0.75, 0.5, 0.25, 0.0):
+        for frac in (1.0, 0.85, 0.7, 0.55, 0.4, 0.25, 0.0):
             Rc = Rot.from_rotvec(v / sv * ang * frac).as_matrix() if sv > 1e-6 else np.eye(3)
             R_opts.append((frac, Rc @ R0))
         hx, hy = tray["half_size"]; m = 0.03 + C.OBJECT["radius"]
@@ -480,6 +488,12 @@ class RobotAPI:
                     qt, _, _ = self.robot.ik(palm + [0, 0, 0.16], R, q0=self.robot.q_des, iters=150)
                     q2, ep2, _ = self.robot.ik(palm + [0, 0, 0.08], R, q0=qt, iters=150)
                     q, ep, er = self.robot.ik(palm, R, q0=q2, iters=150)
+                    if ep > self.PLACE_MAX_EP:          # the place pose itself must be reached (it used to be
+                        ep += 0.05                      # 2-3 cm short, hidden in the summed score)
+                    elif ep + ep2 < 0.02:               # and 1 cm lower (press onto the tray on release)
+                        _, ep_low, _ = self.robot.ik(palm - [0, 0, 0.01], R, q0=q, iters=100)
+                        if ep_low > self.PLACE_MAX_EP:
+                            ep += 0.05
                     # prefer reachable spots close to the tray centre, then small palm rotations
                     score = ep + ep2 + 0.002 * np.linalg.norm(g - zone_c) + 0.00002 * abs(dyaw)
                     score += self._handle_clearance_penalty(tray, q) + self._handle_clearance_penalty(tray, q2)
@@ -504,9 +518,13 @@ class RobotAPI:
             # configuration that is checked is the one that is reached (Cartesian moves of a redundant arm drift).
             best = None; qplan = None
             q_now = self.robot.q_des.copy()
-            for c_ in sorted(cand, key=lambda c: c[0])[:15]:
-                if c_[0] > self.PLACE_MAX_SCORE:
-                    break
+            # An object released with its axis tilted beyond atan(r / half height) falls over (in-hand slip leaves
+            # ~15 deg for a 20 cm bottle, ~25 deg for the can, ~38 deg for r 4 cm x 16 cm): first try the candidates
+            # whose remaining tilt is below that minus a margin, then the rest (as before).
+            safe = self._safe_place_tilt()
+            ok_c = sorted([c for c in cand if c[5] <= safe and c[0] <= self.PLACE_MAX_SCORE], key=lambda c: c[0])
+            rest = sorted([c for c in cand if not (c[5] <= safe) and c[0] <= self.PLACE_MAX_SCORE], key=lambda c: c[0])
+            for c_ in ok_c[:15] + rest[:15]:
                 qt, q2, qf = c_[6], c_[7], c_[8]
                 worst = min(self.robot.clearance(q_now + s_ * (qt - q_now)) for s_ in np.linspace(0, 1, 11))
                 worst = min(worst, min(self.robot.clearance(qt + s_ * (q2 - qt)) for s_ in np.linspace(0, 1, 6)))
@@ -531,7 +549,11 @@ class RobotAPI:
                          q_transit=None if not verify else qplan[0], q_above=None if not verify else qplan[1])
         self._log("plan_place", dict(spot=spot), dict(spot=np.round(g, 3).tolist(), upright_correction=frac,
 
-                                                      planned_tilt_deg=round(tilt_deg, 1)))
+                                                      planned_tilt_deg=round(tilt_deg, 1),
+                                                      safe_tilt_deg=round(self._safe_place_tilt(), 1)))
+        if tilt_deg > self._safe_place_tilt():
+            self.log(f"plan_place: no reachable spot with the object upright enough (planned tilt {tilt_deg:.0f} deg > "
+                     f"{self._safe_place_tilt():.0f}): it may fall over when released")
         return plan
 
     HAND_BODIES = ("right_wrist_yaw_link", "right_hand_base_link", "right_index_proximal_link", "right_pinky_proximal_link")
@@ -689,7 +711,46 @@ class RobotAPI:
             if plan.transit is not None:
                 self.move_palm(plan.transit, duration=1.8)
             ok = self.move_palm(plan.above, duration=1.0)
-        self._log("approach_place", None, dict(ok=ok)); return ok
+        drop = float(plan.above.pos[2] - plan.place.pos[2]) if plan.place is not None else 0.08
+        up = self._upright_held(drop=drop) if ok else None
+        self._log("approach_place", None, dict(ok=ok, upright=up)); return ok
+
+    def _upright_held(self, name="can", iters=3, tol=3.0, drop=0.08):
+        """Closed loop 8 cm above the place spot: measure the held object's axis with the camera and turn the palm
+        about the object centre until it stands within `tol` deg (or the arm cannot turn further). The planned
+        correction alone is ~10 deg off: under the object's weight the wrist sags away from its commanded pose and
+        the object keeps slipping in the hand during the transport. Returns the measured tilts (deg)."""
+        from scipy.spatial.transform import Rotation as Rot
+        hist = []
+        for _ in range(iters + 1):
+            info = self.detect(name)
+            if info is not None:                       # camera: the object's axis as it really is
+                ax, c, src = np.asarray(info["axis"], float), np.asarray(info["pos"], float), "cam"
+            elif name in self.held:                    # not in view (torso turned / leaning): measured palm + in-hand pose
+                off, axis_p = self.held[name]; pm, Ra = self.robot.palm_pose()
+                ax, c, src = Ra @ axis_p, pm + Ra @ off, "enc"
+            else:
+                hist.append(None); break
+            tilt = float(np.degrees(np.arccos(np.clip(ax[2] / np.linalg.norm(ax), -1, 1)))); hist.append((src, round(tilt, 1)))
+            if tilt <= tol or len(hist) > iters:
+                break
+            v = np.cross(ax, [0, 0, 1.0]); sv = np.linalg.norm(v)
+            if sv < 1e-6:
+                break
+            p, R = self.robot.palm_pose(self.robot.q_des)
+            moved = False
+            for frac in (1.0, 0.8, 0.6, 0.4, 0.2):
+                Rc = Rot.from_rotvec(v / sv * np.arctan2(sv, ax[2]) * frac).as_matrix()
+                p2, R2 = c + Rc @ (p - c), Rc @ R
+                q, ep, er = self.robot.ik(p2, R2, q0=self.robot.q_des, iters=200)
+                clear = self.robot.clearance(q) if hasattr(self.robot, "clearance") else 1.0
+                # the turned palm must still reach the place height (+1 cm press), else lower_until_contact stops short
+                _, ep_low, _ = self.robot.ik(p2 - [0, 0, drop + 0.01], R2, q0=q, iters=150)
+                if ep < 0.01 and er < 0.05 and clear >= 0.01 and ep_low <= self.PLACE_MAX_EP:
+                    self.robot.move_palm(p2, R2, 1.0); self.robot.step(0.3); moved = True; break
+            if not moved:
+                break
+        return hist
 
     def move_palm_relative(self, dx=0.0, dy=0.0, dz=0.0, duration=1.0):
         """Move the palm by (dx, dy, dz) metres in the world frame, keeping its orientation."""
@@ -700,7 +761,8 @@ class RobotAPI:
         """Lower the palm (and the held object) slowly until it is blocked by a surface, detected from the arm's
         joint encoders (the measured palm lags the command). Returns True on contact."""
         ok, d = self.robot.move_palm_guarded([0, 0, -1.0], max_dist=max_dist)
-        self._log("lower_until_contact", dict(max_dist=max_dist), dict(contact=ok, travelled=round(d, 4)))
+        self._log("lower_until_contact", dict(max_dist=max_dist), dict(contact=ok, travelled=round(d, 4),
+                                                                      stop=getattr(self.robot, "guard_stop", None)))
         return ok
 
     def set_hand(self, posture, duration=0.7, side="right"):

@@ -1,0 +1,3 @@
+# small figures for the README: keep them as plain git blobs, not LFS
+*.png !filter !diff !merge
+*.jpg !filter !diff !merge

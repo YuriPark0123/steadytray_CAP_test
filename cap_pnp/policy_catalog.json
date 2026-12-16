@@ -1,7 +1,7 @@
 {
   "cap": {
     "name": "Code as Policies (CaP)",
-    "description": "Vision-guided G1 tabletop manipulation with Revo2 hands. Generates and executes calls to grasp a can, place it upright, align and secure both tray handles while the base stays supported. Cannot lift or walk with a loaded tray.",
+    "description": "Vision-guided G1 tabletop manipulation with Revo2 hands. pick_can uses short camera-guided simulated walks to find an off-screen can and approach it if distant before grasping. Can place it upright, align and secure both tray handles while the base stays supported. Cannot lift or walk with a loaded tray.",
     "observations": ["RGB-D AprilTags", "finger positions", "touch", "handle contacts"],
     "commands": {
       "pick_can":      {"from": "table", "to": "holding_can", "args": "none"},

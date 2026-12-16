@@ -14,7 +14,8 @@ import numpy as np
 import carry_config as K          # must precede api (switches task_config to the handle tray)
 import task_config as C
 from api import RobotAPI, TaskFailure, HOME_VIA_PALM, MIN_DESK_CLEAR
-from perception import tray_from_tag
+from perception import cloud, tray_from_tag
+from approach_vision import front_edge, post_pair
 import grasp_config as G
 import grasp_feedback
 
@@ -29,6 +30,99 @@ class CarryAPI(RobotAPI):
 
     def pick_can(self):
         return grasp_feedback.pick_can(self)
+
+    def _recover_view(self):
+        """Simulated search from an empty-hand stance, never during a grasp or transport."""
+        r = self.robot
+        if self.holding or self.held or r.mode != "cap" or r.desk_contacts or getattr(self, "_handle_grip", None):
+            self.fail("view search requires an empty hand and clear desk")
+        r.step(.1)
+        if self.detect("can") is not None:
+            return
+        # The tray is a landmark for stance only. It cannot supply the can pose.
+        for attempt in range(2):
+            tray = self.detect("tray")
+            frame = r.camera_frame()
+            landmark = tray["pos"][:2] if tray is not None else post_pair(cloud(frame))
+            offset = None if landmark is None else landmark - np.asarray(C.TRAY_XY)
+            if offset is not None and not np.isfinite(offset).all():
+                self.fail("invalid tray landmark")
+            edge = front_edge(frame)
+            if offset is not None and abs(offset[1]) >= .02:
+                cue = "tray_tag" if tray is not None else "depth_posts"
+                dx, dy = 0., float(np.clip(offset[1], -.10, .10))
+            elif (offset is not None and offset[0] > .30) or (edge is not None and edge > .60):
+                if edge is None or edge < MIN_DESK_CLEAR + .12:
+                    self.fail("cannot search forward without desk clearance")
+                self.desk_edge, self.desk_z = edge, C.DESK["h"]
+                dx, dy, cue = .12, 0., "distant_tray" if offset is not None else "distant_desk"
+            elif offset is not None and not attempt:
+                dx, dy, cue = -.10, 0., "widen_view"
+            else:
+                break
+            if r.desk_contacts or any(r.tactile().values()):
+                self.fail("contact during camera search")
+            self._log("view_search", cue, dict(dx=dx, dy=dy))
+            previous = r.caption
+            r.caption = "search: " + cue
+            try:
+                self.walk(dx, dy)
+            finally:
+                r.caption = previous
+            if r.desk_contacts or any(r.tactile().values()):
+                self.fail("contact after camera search")
+            first = self.detect("can")
+            if first is not None:
+                r.step(.08)
+                second = self.detect("can")
+                if second is not None and np.linalg.norm(first["pos"] - second["pos"]) <= .01:
+                    self._log("view_recovered", cue, dict(epoch=self.epoch, pos=second["pos"].tolist()))
+                    return
+        self.fail("can not consistently visible after bounded search")
+
+    def _approach_can(self, tries):
+        """Bounded visual approach in the simulator. A walk invalidates every previous pose."""
+        r = self.robot
+        if self.holding or self.held or r.mode != "cap" or getattr(self, "_handle_grip", None):
+            self.fail("approach requires an empty hand")
+        searched = False
+        for step in range(tries + 1):
+            info = self.detect("can")
+            if info is None and not searched:
+                searched = True
+                self._recover_view()
+                info = self.detect("can")
+            if info is None or not np.isfinite(info["pos"]).all() or not info["tilt_deg"] <= 15:
+                self.fail("can not visible and upright")
+            if r.desk_contacts or any(r.tactile().values()):
+                self.fail("contact before can approach")
+            dx, dy = self._stance_error("can", info)
+            # Avoid stretching at the edge of the workspace even when IK technically converges.
+            if dx <= .06 and abs(dy) <= .07 and self._reachable("can", info):
+                self._log("approach", "can", dict(walked=searched or step > 0, steps=step))
+                return info
+            if step == tries:
+                break
+            if abs(dy) < .005:
+                dy = 0.
+            if dx > 0:
+                self.desk_edge = front_edge(r.camera_frame())
+                if self.desk_edge is None:
+                    self.fail("cannot advance without desk clearance")
+                dx = min(dx, max(0., self.desk_edge - MIN_DESK_CLEAR))
+            dist = float(np.hypot(dx, dy))
+            if dist < .01:
+                break
+            scale = min(1., .12 / dist)
+            self._log("approach_walk", step+1, dict(can_xy=info["pos"][:2].tolist(),
+                      dx=float(dx*scale), dy=float(dy*scale), desk_edge=self.desk_edge))
+            previous = r.caption
+            r.caption = "approach: walk"
+            try:
+                self.walk(dx*scale, dy*scale)
+            finally:
+                r.caption = previous
+        self.fail("cannot reach can within walk limit and desk clearance")
 
     def lower_until_contact(self, max_dist=0.12):
         if self.holding and not self.is_grasped():
@@ -139,13 +233,24 @@ class CarryAPI(RobotAPI):
         q, _, _ = r.ik(HOME_VIA_PALM + np.array([0, 0, 0.05]), R, q0=r.q_des, iters=400); r.move_joints(q, 1.0)
         r.move_joints(r.home_q, 1.5); self._log("go_home", None, None)
 
-    def approach(self, name="can", tries=3):
+    def approach(self, name="can", tries=None):
         """For the tray: always stand where the place spot is in front of the right shoulder, so the forearm comes
         in between the handles (reachable is not enough: the right handle is in the way from other stances)."""
+        if name == "can":
+            return self._approach_can(5 if tries is None else tries)
+        if tries is None:
+            tries = 3
         if name != "tray" or not self.held:
             return super().approach(name, tries)
         for _ in range(tries + 1):
             info = self.detect("tray")
+            for _retry in range(2):
+                if info is not None:
+                    break
+                self.robot.step(.08)
+                if not self.is_grasped():
+                    self.fail("lost can while checking tray visibility")
+                info = self.detect("tray")
             if info is None:
                 self.fail("tray not visible")
             dx, dy = self._stance_error("tray", info)

@@ -83,6 +83,8 @@ class G1CarrySim(G1Revo2Sim):
         self.noslip = m.opt.noslip_iterations
         self.pose_errors = []
         self._writer = None
+        self.states_path = None
+        self._poses = []
         self._vid_every = round(1 / (20 * self.dt))
 
     # ------------------------------------------------------------------ control
@@ -331,13 +333,41 @@ class G1CarrySim(G1Revo2Sim):
                                       quality=7, macro_block_size=4)
 
     def close(self):
-        if self._writer is not None:
-            self._writer.close()
-        if self.record:
-            self._r_ext.close()
-        self._r_cam.close()
+        last = self.d, self.mode, self.caption
+        desk_pos = self.m.geom_pos[self.desk_id].copy()
+        try:
+            if self.states_path and self._poses:
+                times, positions, desks, modes, captions = zip(*self._poses)
+                with open(self.states_path, "wb") as f:
+                    np.savez_compressed(f, time=times, qpos=positions, desk=desks, mode=modes, caption=captions)
+            if self._writer is not None:
+                # Rendering can take longer than a control step. Replay recorded states only
+                # after the last physics step, including the desk transform used by CaP walk.
+                replay = mujoco.MjData(self.m)
+                for t, q, desk, mode, label in self._poses:
+                    self.m.geom_pos[self.desk_id] = desk
+                    replay.qpos[:] = q
+                    replay.time = t
+                    mujoco.mj_forward(self.m, replay)
+                    self.d, self.mode, self.caption = replay, mode, label
+                    self._render_pose()
+        finally:
+            self.d, self.mode, self.caption = last
+            self.m.geom_pos[self.desk_id] = desk_pos
+            if self._writer is not None:
+                self._writer.close()
+            if self.record:
+                self._r_ext.close()
+            self._r_cam.close()
 
     def _grab(self):
+        if self._writer is not None or self.states_path:
+            self._poses.append((float(self.d.time), self.d.qpos.copy(),
+                                self.m.geom_pos[self.desk_id].copy(), self.mode, self.caption))
+        else:
+            self._render_pose()
+
+    def _render_pose(self):
         import cv2
         if self.mode == "policy":
             self.cam.lookat[:] = (self.d.xpos[self.pelvis] + self.d.xpos[self.tray_b]) / 2
@@ -345,7 +375,7 @@ class G1CarrySim(G1Revo2Sim):
             yaw = np.degrees(np.arctan2(self.d.xmat[self.pelvis, 3], self.d.xmat[self.pelvis, 0]))
             self.cam.azimuth = yaw - 125
             self.cam.elevation = -14
-        elif self.caption:
+        elif self.caption in ("hands to the handles", "grasping the handles", "LLM: handoff"):
             self.cam.lookat[:] = self.d.xpos[self.tray_b] + [-0.10, 0, 0.08]
             self.cam.azimuth = -125
             self.cam.elevation = -32

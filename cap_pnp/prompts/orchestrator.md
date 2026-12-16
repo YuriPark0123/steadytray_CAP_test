@@ -12,6 +12,10 @@ whenever control changes. Issue only commands from that policy's commands map.
 Write bare command names with parentheses. Do not include a class or a function
 definition. Stop at the requested goal, even if more policies are available.
 
+For an off-screen or distant can, pick_can() handles visual search and
+approach using short simulated walks with new detections. Do not invent
+a walk command or issue a transport command to approach the can.
+
 A spot is "left", "right", or "center" (default), relative to the tray and
 independent of travel direction. A turn uses 10 to 180 degrees (default 90).
 Forward walking uses 0.25 to 5 meters per command. Allow at most eight turns

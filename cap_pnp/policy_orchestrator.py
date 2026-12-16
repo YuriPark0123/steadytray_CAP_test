@@ -85,11 +85,13 @@ def compile_plan(code):
     return dict(goal=goal, stages=stages, decisions=[])
 
 
-def confirm(meta, stage, observation):
+def confirm(meta, stage, observation, wait_for=None):
     """Ask again without revealing the original policy choice or a suggested answer."""
     start = time.monotonic()
     system = context(observation, stage["commands"])
-    response = astra_llm.generate(system, meta["instruction"], meta["model"])
+    def request():
+        return astra_llm.generate(system, meta["instruction"], meta["model"])
+    response = wait_for(request) if wait_for else request()
     code = response["text"].strip()
     record = dict(source="live_selection", model_call=True, observation=observation, code=code,
                   latency_s=round(time.monotonic() - start, 2),
@@ -109,8 +111,8 @@ def confirm(meta, stage, observation):
     return policy
 
 
-def execute(api, skills, meta, *, handoff="preplanned"):
-    """By default the LLM finishes before motion. Live reselection pauses MuJoCo."""
+def execute(api, skills, meta, *, handoff="preplanned", wait_for=None):
+    """By default the LLM finishes before motion. The runner supplies a physics clock for live requests."""
     if handoff not in ("preplanned", "live"):
         raise ValueError("unknown handoff mode")
     plan = meta["orchestration"]
@@ -133,7 +135,7 @@ def execute(api, skills, meta, *, handoff="preplanned"):
                 observation = api.check_handoff()
                 if astra and handoff == "live":
                     source = "live_selection"
-                    policy = confirm(meta, stage, observation)
+                    policy = confirm(meta, stage, observation, wait_for)
                 else:
                     if astra:
                         source = "preplanned"

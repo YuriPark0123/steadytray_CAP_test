@@ -118,11 +118,18 @@ class G1Revo2Sim:
         n = max(1, int(np.ceil(dist / speed / 0.01)))
         step = -np.array([dx, dy]) / n
         desk = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom(g).name not in ("floor",)]
+        # This scene's static BVH has two leaves under the floor-sized root.
+        # Moving only geom_pos leaves the desk collision box at its initial position.
+        root = m.body_bvhadr[0]
+        nodes = range(root, root + m.body_bvhnum[0])
+        moving_leaves = [i for i in nodes if m.bvh_nodeid[i] in desk]
         free = [j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE
                 and m.body(m.jnt_bodyid[j]).name not in carry]
         for _ in range(n):
             for g in desk:
                 m.geom_pos[g][:2] += step
+            for i in moving_leaves:
+                m.bvh_aabb[i, :2] += step
             for j in free:
                 a = m.jnt_qposadr[j]; d.qpos[a:a + 2] += step
             mujoco.mj_forward(m, d)

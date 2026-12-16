@@ -11,7 +11,7 @@
 | 액체 위 떠 있는 태그(slosh) 연구 | 완료 (12-08) | `sim2sim_eval/slosh/` |
 | 실기 키트(태그 PDF, 홀더 STL, HIL 테스트, tag_bridge) | 준비됨, 실기 미실행 | `deploy/real_world/README.md` |
 | **CaP pick and place(캔 → 트레이), Revo2 측면 잡기** | **sim 검증 완료, 실기 미실행** | `cap_pnp/README.md` |
-| 손잡이 트레이 + finetune 정책으로 걷기 | 손잡이 CAD 대기 | — |
+| 손잡이 트레이 + finetune 정책으로 걷기 | 손잡이 CAD 있음(기둥형, MuJoCo 접촉 검증), finetune 학습 중 | `handle/README.md` |
 
 CaP sim 최종 결과(`cap_pnp/results/final_*.json`): 공칭 29/30, 47/50 · 질량·마찰·노이즈 무작위화 47/50 ·
 200~350 g 26/30 · 프롬프트만 받은 별도 LLM이 쓴 프로그램은 공칭 30/30, 무작위화 41/50.

@@ -3,9 +3,7 @@
 # produced through cap.py's API backend). Replayed with --backend file.
 
 def grasp_can(attempt):
-    can = detect('can')
-    if can is None:
-        fail('can not visible')
+    can = approach('can')          # walks closer first if the can is out of the arm's reach
     if can['tilt_deg'] > 15:
         fail(f"can is not upright ({can['tilt_deg']:.0f} deg)")
     plan = plan_side_grasp(can)
@@ -32,9 +30,6 @@ def grasp_can(attempt):
 
 
 go_ready()
-tray = detect('tray')
-if tray is None:
-    fail('tray not visible')
 
 held = False
 for attempt in range(2):
@@ -46,6 +41,7 @@ if not held:
     fail('could not grasp the can')
 
 register_held('can')
+tray = approach('tray')            # the robot may have walked: fresh tray pose, walks again if out of reach
 place = plan_place(tray, 'can')
 log(f"placing at {np.round(place.spot, 3).tolist()}")
 move_palm(place.above, duration=1.8)
@@ -54,6 +50,6 @@ if not lower_until_contact(max_dist=0.12):
 release_object('can')
 go_home()
 
-if not on_tray('can'):
+if not on_tray('can', tray):
     fail('can is not standing on the tray')
 log('done: can is on the tray')

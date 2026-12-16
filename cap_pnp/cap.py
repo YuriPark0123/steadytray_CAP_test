@@ -13,7 +13,7 @@ PROMPT_FILE = os.path.join(HERE, "prompts", "cap_system.md")
 ALLOWED_CALLS = {"detect", "detect_obstacles", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
                  "set_hand", "release_object", "lower_until_contact", "wait", "tactile", "is_grasped", "register_held", "release_held", "on_tray", "log", "fail",
                  "approach_place", "refine_grasp", "inspect_held", "plan_tray_grasp", "go_ready_both", "move_palms", "move_palms_relative", "grip_handles", "handles_grasped",
-                 "tray_pose_in_hands", "lift_tray", "level_tray", "carry_tray_target", "move_tray_to",
+                 "tray_pose_in_hands", "lift_tray", "level_tray", "carry_tray_target", "move_tray_to", "walk", "approach",
                  "Pose", "range", "len", "abs", "min", "max", "round", "float", "int", "print", "enumerate", "list",
                  "dict", "sum", "any", "all", "isinstance", "str", "zip", "sorted"}
 

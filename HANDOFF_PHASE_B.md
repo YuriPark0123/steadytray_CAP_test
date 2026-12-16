@@ -149,6 +149,39 @@ python run_cap.py --program programs/pick_can_place_tray_lift.py --clutter --epi
 
 seed 100 수정 후 실패 9개: 손잡이 닿지 않음·막힘 4, 잡기 막힘 2(ep 2, 10, 실제 충돌), 들었지만 방해 물체를 건드림 2(ep 0, 6: `clutter_moved` [4], 원인 미확인), 놓을 곳 없음 1.
 
+### 4.5 동료 브랜치 `cap-real-depth-walk` 합침 (12-17, 서버 B)
+`43e0029`(Revo2 어댑터, 깊이 사용, 걷기)를 이 브랜치에 합쳤다.
+- 그대로 들어온 것: 실제 Revo2 오른손 어댑터(bc-stark-sdk 2.x, FTDI if00, 0x7F, 로봇에서 열림 확인), RealSense 열기 재시도, 깊이로 태그 위치(인쇄 크기 무관), 깊이로 캔 크기·책상 앞 모서리, `walk()`/`approach()`, 걷기 뒤 오래된 인식값 거부(epoch), `tools/cap_perception_check.py`(읽기 전용), `tools/cap_hand_test.py`(손만).
+- 합치며 정한 것:
+  - 쟁반: 깊이·색 외곽 측정(`measure_tray`)은 **평판 쟁반 + 깊이**일 때만 쓴다. 손잡이 쟁반은 항상 태그 + CAD(3차원 자세, 손잡이 축). 외곽 측정에는 손잡이 위치가 없다.
+  - 왼손: 같은 어댑터에 `side="left"`. 포트/ID는 **확인 안 됨(VERIFY)**: 기본 FTDI if01, 0x7E. `REVO2_LEFT_PORT`, `REVO2_LEFT_ID`로 바꾼다. 연결 시 손 종류(left/right)를 SDK 정보로 확인하고 다르면 멈춘다.
+  - `cap_hand_test.py`에 `--side left`, `--handle`(손잡이 쥐기 자세), `--port`, `--id` 추가.
+- 확인: 합친 뒤 시뮬레이션 결과가 합치기 전과 같다(손잡이 공칭 성공, seed 100 5/12·3/12 같은 실패 목록). 평판 쟁반 공칭(`CAP_TRAY=flat`, `pick_can_place_tray.py`) 성공. 실제 로봇 백엔드(`G1Revo2Real`, dry-run)를 카메라만 시뮬레이션 렌더로 바꿔 손잡이 프로그램의 캔 단계와 손잡이 단계 API를 모두 호출해 오류 없음(API가 쓰는 로봇 함수 24개 중 시뮬레이션 전용 2개 외 모두 있음).
+
+### 4.6 실기 실행 순서 (손잡이 쟁반 CaP)
+로봇 PC(또는 머리 D435와 Revo2가 연결된 PC)에서. 각 단계가 끝나야 다음으로 간다.
+```bash
+# 0) 환경: 3장의 g1_deploy + 실기 SDK
+pip install bc-stark-sdk pyrealsense2        # aarch64에서 pyrealsense2 휠이 없으면 Unitree 이미지의 librealsense
+# unitree_sdk2py: Unitree 저장소에서 설치 (deploy/real_world/README.md)
+cd cap_pnp
+# 1) 손만 (팔·다리 명령 없음). 오른손 캔 잡기, 그다음 양손 손잡이 쥐기 자세
+python tools/cap_hand_test.py
+python tools/cap_hand_test.py --handle
+python tools/cap_hand_test.py --side left --handle      # 포트/ID 다르면 --port /dev/serial/by-id/... --id 0x7E
+#    확인: 명령/측정 각도 일치, squeeze/h_grip에서 is_grasped() True가 나오는 TOUCH_THRESHOLD(raw 값 출력)
+# 2) 인식만 (아무것도 안 보냄). 캔(ID0 40 mm)·쟁반(ID1 50 mm) 위치를 줄자와 비교
+python tools/cap_perception_check.py --net eth0 --save /tmp/view.png
+# 3) 전체 프로그램 dry-run: 모터 명령 없음, 실제 카메라로 인식·장애물·계획만
+python run_real.py --iface eth0 --dry-run --program programs/pick_can_place_tray_lift.py
+# 4) 실제 실행: 서 있는 loco 모드, 속도 0, e-stop. 처음엔 방해 물체 없이 공칭 배치(캔 (0.40, -0.22), 쟁반 (0.41, 0.08))
+python run_real.py --iface eth0 --program programs/pick_can_place_tray_lift.py
+```
+- 결과(모든 API 호출 기록)는 `results/real_<시간>.json`.
+- 시뮬레이션에서 아는 위험: 캔이 손 안에서 23–29° 기울어 잡힌다(확인 단계가 재서 보정). 들고 있는 자세는 목표보다 2.5–3 cm 낮고, 옮기는 중 쟁반이 6.5°까지 기울었다가 보정된다. 머리 카메라는 잡기 마지막 ~10 cm에서 캔을 못 본다.
+- 팔 PD 이득(`real_robot.py` KP/KD)은 VERIFY: 부드럽게 시작.
+- 들고 난 뒤 SteadyTray 보행 정책으로 넘기는 연결은 아직 없다(시뮬레이션에서도 미시험).
+
 ## 5. 다음에 할 일 (우선순위)
 1. **잡기 품질(이제 가장 큰 원인)**: 손 안 기울기 23–29°, 오프셋 ~25 mm가 매번 같다(`G.offset` 공칭 (18, 0, 20) mm, 실제 약 (28, 10–15, 0) mm, 손바닥 좌표). 이 때문에 쟁반이 공칭보다 멀면(x ≳ 0.43) 놓을 곳이 팔 밖이 된다(seed 200 ep 5: 모든 후보 IK 3–5 cm). 잡기 자세/손 모양(`grasp_config.py`, hand lab 스윕)으로 기울기를 줄이거나 최소한 `G.offset`을 실제값으로 맞춘다.
 2. **쟁반 yaw/위치 대응(손잡이)**: 손잡이 IK 오차 2–6 cm, 막힘. 허리 yaw를 더 쓰거나 몸 쪽으로 당겨 쥔다. 또는 평가 범위를 실제 놓일 범위로 정한다.

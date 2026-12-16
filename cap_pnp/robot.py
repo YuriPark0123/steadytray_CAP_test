@@ -125,6 +125,34 @@ class G1Revo2Sim:
             if self.record and self._steps % self._vid_every == 0:
                 self._grab()
 
+    # ------------------------------------------------------------------ base motion (walking)
+    def walk(self, dx, dy, speed=0.15, carry=()):
+        """Simulated walking: the robot base is fixed in this model, so the world (desk + free objects) is moved by
+        (-dx, -dy) instead, gradually and with physics running. The world frame therefore stays the robot frame,
+        exactly like on the real robot. Bodies named in `carry` (an object held in the hand) are not moved."""
+        m, d = self.m, self.d
+        dist = float(np.hypot(dx, dy))
+        if dist < 1e-4:
+            return
+        n = max(1, int(np.ceil(dist / speed / 0.01)))
+        step = -np.array([dx, dy]) / n
+        desk = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom(g).name not in ("floor",)]
+        free = [j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE
+                and m.body(m.jnt_bodyid[j]).name not in carry]
+        for _ in range(n):
+            for g in desk:
+                m.geom_pos[g][:2] += step
+            for j in free:
+                a = m.jnt_qposadr[j]; d.qpos[a:a + 2] += step
+            mujoco.mj_forward(m, d)
+            self.step(0.01)
+        self.step(0.3)
+
+    def desk_edge_x(self):
+        """Simulation ground truth of the desk front edge (used only when there is no depth image)."""
+        g = self.m.geom("desk").id
+        return float(self.m.geom_pos[g][0] - self.m.geom_size[g][0])
+
     def _grab(self):
         self._r_ext.update_scene(self.d, self.cam); ext = self._r_ext.render()
         import cv2

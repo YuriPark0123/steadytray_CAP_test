@@ -1,4 +1,4 @@
-"""Local Code-as-Policies: validate a small Python call language, then dispatch without exec."""
+"""Code-as-Policies: validate a small Python call language, then dispatch without exec."""
 import ast
 import hashlib
 import json
@@ -10,6 +10,7 @@ import time
 
 import numpy as np
 
+import astra_llm
 from api import TaskFailure
 from cap import extract_code
 from grasp_monitor import GraspMonitor
@@ -51,24 +52,35 @@ def parse_program(code):
     return calls
 
 
-def generate(instruction, model, save_dir):
+def generate(instruction, model, save_dir, backend="astra"):
     if not instruction.strip() or len(instruction) > 1000:
         raise ValueError("supply an instruction of 1 to 1000 characters")
     system = (HERE / "prompts/local_carry.md").read_text()
-    request = dict(model=model or DEFAULT_MODEL, system=system, instruction=instruction)
-    python = os.environ.get("CAP_LLM_PYTHON", sys.executable)
     start = time.monotonic()
-    proc = subprocess.run([python, str(HERE / "local_llm.py")], input=json.dumps(request),
-                          text=True, capture_output=True, timeout=240,
-                          env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_VERBOSITY="error"))
-    if proc.returncode:
-        raise RuntimeError("Local generation failed. Check CAP_LLM_PYTHON and the model cache.\n" + proc.stderr[-1600:])
-    result = json.loads(proc.stdout)
+    if backend == "astra":
+        model = model or astra_llm.DEFAULT_ASTRA
+        result = astra_llm.generate(system, instruction, model)
+        prompt = result.pop("prompt")
+    elif backend == "local":
+        request = dict(model=model or DEFAULT_MODEL, system=system, instruction=instruction)
+        python = os.environ.get("CAP_LLM_PYTHON", sys.executable)
+        proc = subprocess.run([python, str(HERE / "local_llm.py")], input=json.dumps(request),
+                              text=True, capture_output=True, timeout=240,
+                              env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_VERBOSITY="error"))
+        if proc.returncode:
+            raise RuntimeError("Local generation failed. Check CAP_LLM_PYTHON and the model cache.\n" + proc.stderr[-1600:])
+        result = json.loads(proc.stdout)
+        model = request["model"]
+        prompt = system + "\n" + instruction
+    else:
+        raise ValueError(f"unsupported language backend: {backend}")
     code = "\n".join(line.rstrip() for line in extract_code(result.pop("text")).splitlines()) + "\n"
-    prompt_hash = hashlib.sha256((system + "\n" + instruction).encode()).hexdigest()
-    meta = dict(backend="local", model=request["model"], instruction=instruction, **result,
+    prompt_hash = hashlib.sha256(prompt.encode()).hexdigest()
+    meta = dict(backend=backend, model=model, instruction=instruction, **result,
                 prompt_hash=prompt_hash, latency_s=round(time.monotonic() - start, 2),
                 code=code, code_hash=hashlib.sha256(code.encode()).hexdigest())
+    if code.strip() == "reject()":
+        raise ValueError("the model declined this request as outside the supported tray task")
     parse_program(code)
     save_dir.mkdir(exist_ok=True, parents=True)
     path = save_dir / f"carry_{prompt_hash[:12]}_{meta['code_hash'][:12]}.py"

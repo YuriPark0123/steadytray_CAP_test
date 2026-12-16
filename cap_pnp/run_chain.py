@@ -71,8 +71,8 @@ def summarize(sim, api, ok, err):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--program", help="replay a trusted file or a restricted local plan")
-    ap.add_argument("--backend", choices=["file", "anthropic", "local", "plan"],
-                    help="default: local for --instruction, otherwise file")
+    ap.add_argument("--backend", choices=["file", "anthropic", "astra", "local", "plan"],
+                    help="default: astra via Codex for --instruction, otherwise file")
     ap.add_argument("--model")
     ap.add_argument("--instruction", help="generate a fresh program from natural language")
     ap.add_argument("--generate-only", action="store_true", help="print and save the program without moving")
@@ -85,20 +85,20 @@ def main():
     ap.add_argument("--seed", type=int, help="randomize layout, desk height, can size and mass")
     ap.add_argument("--gt_servo", action="store_true", help="diagnostic: use simulator tray pose for final approach")
     args = ap.parse_args()
-    backend = args.backend or ("local" if args.instruction is not None else "file")
+    backend = args.backend or ("astra" if args.instruction is not None else "file")
     if args.program and backend not in ("file", "plan"):
         ap.error("choose either a program to replay or an instruction to generate")
     if args.instruction is not None and backend in ("file", "plan"):
         ap.error("replay does not use instructions")
-    if backend == "local" and args.instruction is None:
-        ap.error("--backend local needs --instruction")
+    if backend in ("astra", "local") and args.instruction is None:
+        ap.error(f"--backend {backend} needs --instruction")
     if backend == "plan" and not args.program:
         ap.error("--backend plan needs --program")
     try:
-        if backend == "local":
+        if backend in ("astra", "local"):
             code, meta = language_carry.generate(
                 args.instruction, args.model,
-                args.out.parent / "generated")
+                args.out.parent / "generated", backend)
         elif backend == "plan":
             code = Path(args.program).read_text()
             language_carry.parse_program(code)
@@ -109,8 +109,8 @@ def main():
                                       save_dir=HERE / "programs/generated", carry=True)
     except (ValueError, SyntaxError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         ap.error(str(exc))
-    execute = language_carry.execute if backend in ("local", "plan") else cap.execute
-    if backend in ("local", "plan") or args.generate_only:
+    execute = language_carry.execute if backend in ("astra", "local", "plan") else cap.execute
+    if backend in ("astra", "local", "plan") or args.generate_only:
         print("Program:", meta.get("saved", args.program or backend), "\n" + code, flush=True)
     if args.generate_only:
         args.out.parent.mkdir(exist_ok=True, parents=True)

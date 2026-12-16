@@ -1,5 +1,6 @@
 """Check the restricted local language path without loading weights or starting MuJoCo."""
 import json
+import astra_llm
 from pathlib import Path
 import sys
 import tempfile
@@ -44,23 +45,64 @@ class LanguageTests(unittest.TestCase):
         with patch("language_carry.subprocess.run") as worker, tempfile.TemporaryDirectory() as tmp:
             worker.return_value.returncode = 0
             worker.return_value.stdout = json.dumps({"text": PLAN, "device": "cpu"})
-            code, meta = generate("좌회전 135도", "model", Path(tmp))
+            code, meta = generate("좌회전 135도", "model", Path(tmp), "local")
             self.assertEqual(json.loads(worker.call_args.kwargs["input"])["instruction"], "좌회전 135도")
             self.assertEqual(code, PLAN)
             self.assertEqual(Path(meta["saved"]).read_text(), PLAN)
             worker.return_value.stdout = json.dumps({"text": "reject()"})
             with self.assertRaises(ValueError):
-                generate("노래 불러 줘", "model", Path(tmp))
+                generate("노래 불러 줘", "model", Path(tmp), "local")
 
-    def test_instruction_defaults_to_local_without_simulation(self):
+    def test_app_server_uses_ephemeral_chatgpt_turn(self):
+        model = astra_llm.DEFAULT_ASTRA
+        responses = iter([
+            {"id": 1, "result": {"userAgent": "codex/test"}},
+            {"id": 2, "result": {"account": {"type": "chatgpt"}}},
+            {"id": 3, "result": {"data": [{"model": model}]}},
+            {"id": 4, "result": {"model": model, "thread": {"id": "a"}}},
+            {"id": 5, "result": {"turn": {"id": "b"}}},
+            {"method": "item/completed", "params": {"threadId": "a", "turnId": "b",
+             "item": {"type": "agentMessage", "text": json.dumps({"code": PLAN})}}},
+            {"method": "turn/completed", "params": {"threadId": "a",
+             "turn": {"id": "b", "status": "completed"}}},
+        ])
+        sent = []
+        result = astra_llm.plan(sent.append, responses.__next__, "운반", model, "/tmp")
+        self.assertEqual(result["text"], PLAN)
+        thread = sent[-2]["params"]
+        self.assertTrue(thread["ephemeral"])
+        self.assertEqual(thread["sandbox"], "read-only")
+        self.assertEqual(thread["approvalPolicy"], "never")
+        self.assertEqual(sent[-1]["params"]["input"][0]["text"], "운반")
+
+    def test_unavailable_model_fails_before_starting_thread(self):
+        events = iter([
+            {"id": 1, "result": {}},
+            {"id": 2, "result": {"account": {"type": "chatgpt"}}},
+            {"id": 3, "result": {"data": [{"model": "gpt-6-astra"}]}},
+        ])
+        sent = []
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            astra_llm.plan(sent.append, events.__next__, "운반", "missing", "/tmp")
+        self.assertEqual(sent[-1]["method"], "model/list")
+
+    def test_astra_missing_cli_has_no_fallback(self):
+        with patch("astra_llm.subprocess.Popen", side_effect=FileNotFoundError) as worker, \
+                tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, "Codex CLI"):
+                generate("운반", None, Path(tmp))
+            worker.assert_called_once()
+            self.assertFalse(list(Path(tmp).iterdir()))
+
+    def test_instruction_defaults_to_astra_without_simulation(self):
         with tempfile.TemporaryDirectory() as tmp, patch("run_chain.language_carry.generate") as llm, \
                 patch("run_chain.carry_scene.build") as build:
             out = Path(tmp) / "run.json"
-            llm.return_value = PLAN, {"backend": "local", "code": PLAN}
+            llm.return_value = PLAN, {"backend": "astra", "code": PLAN}
             with patch.object(sys, "argv", ["run_chain.py", "--instruction", "운반", "--generate-only",
                                              "--out", str(out)]):
                 self.assertEqual(run_chain.main(), 0)
-            llm.assert_called_once_with("운반", None, out.parent / "generated")
+            llm.assert_called_once_with("운반", None, out.parent / "generated", "astra")
             build.assert_not_called()
             self.assertEqual(json.loads(out.read_text())["program"]["code"], PLAN)
 

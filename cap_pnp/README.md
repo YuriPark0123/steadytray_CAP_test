@@ -24,11 +24,16 @@ python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/s
 
 ### 한국어 지시로 운반 프로그램 생성하기
 
-`--instruction`을 주면 로컬 Qwen3가 매번 동작 호출을 생성한다. 설치된 MuJoCo 환경에서 실행한다. 모델을 실행하는 Python에는 PyTorch와 Transformers가 필요하다(시험 버전 2.10, 4.57.6). 기본 모델 `Qwen/Qwen3-1.7B`를 Hugging Face 캐시에 준비하거나 `--model`에 로컬 모델 폴더를 지정한다. 실행 중 모델을 다운로드하지 않는다.
+`--instruction`을 주면 기본적으로 `gpt-6.3-astra`가 프로그램을 생성한다. [Codex App Server v2](https://developers.openai.com/codex/app-server/)와 현재 Codex의 ChatGPT 로그인을 사용하므로 네트워크 연결이 필요하고 계정 사용량에 반영된다. 운반 프롬프트와 사용자가 입력한 지시문을 전송한다. 별도 API 키나 인증 파일을 코드에 넣지 않는다. 임시 디렉터리에서 읽기 전용 세션으로 실행하고 계정 유형과 모델 목록을 확인한다. 실패하면 다른 모델로 자동 전환하지 않는다.
+
+`codex login status`로 인증을 확인한다. PATH에 있는 클라이언트에서 모델이 보이지 않으면 `CAP_CODEX_BIN`에 최신 Codex 실행 파일을 지정한다. 시험 환경은 VS Code에 포함된 Codex 0.178.0-alpha.5다. `--model`로 계정에 표시되는 다른 Astra 모델을 선택할 수 있다.
+
+오프라인 실행은 `--backend local`을 명시한다. 이 경우 PyTorch와 Transformers(시험 버전 2.10, 4.57.6)가 필요하다. `Qwen/Qwen3-1.7B`를 Hugging Face 캐시에 준비하거나 `--model`에 로컬 모델 폴더를 지정한다. 실행 중 모델을 다운로드하지 않는다.
 
 ```bash
 export MUJOCO_GL=egl
-# 별도 모델 환경을 쓰는 경우 CAP_LLM_PYTHON에 그 환경의 python 실행 파일을 지정한다.
+# 필요시 export CAP_CODEX_BIN=/path/to/codex
+# 오프라인 모델은 CAP_LLM_PYTHON에 별도 Python 실행 파일을 지정할 수 있다.
 python cap_pnp/run_chain.py --instruction '캔을 쟁반에 올리고 오른쪽으로 돌아서 2m 걸어가' --out results/right.json
 python cap_pnp/run_chain.py --instruction '캔을 쟁반 오른쪽에 올려놓고 쟁반을 들어 좌회전 135도 한 다음 1.2미터 걸어가.' --generate-only --out results/preview.json
 PLAN=$(python -c 'import json; print(json.load(open("results/preview.json"))["program"]["saved"])')
@@ -38,15 +43,15 @@ python cap_pnp/test_grasp_monitor.py
 ```
 
 - 캔 집기, 놓기, 정렬, 양손 들기, 책상에서 후진하는 순서는 고정이다. 모델은 쟁반 위 위치(중앙 또는 앞 3 cm, 좌우 3 cm), 그 이후 회전과 전진 순서 및 인수를 정한다. 각도를 생략한 좌우 회전은 90°로 요청한다. 회전 10~180°, 전진 0.25~5 m, 최대 8회 후 정지한다. 전방에 책상이 있어 경로에 따라 실패할 수 있다.
-- `local`과 `plan`은 전체 코드를 파싱한 뒤 등록된 함수에 리터럴 인수만 전달한다. 모델 코드를 Python으로 직접 실행하지 않는다. 생성 실패 시 기본 프로그램으로 대체하지 않는다. 문법 검사를 통과해도 사용자 의도를 오해할 수 있다. `--generate-only`로 먼저 확인할 수 있다.
-- JSON의 `program`에 원문, 모델, 리비전, 코드, 해시와 생성 시간을 기록한다. 생성 코드는 결과 파일 옆 `generated/`에 저장한다. `trace`에 캔 위치, 회전 구간의 상대각, 전진 시작 방향에 투영한 골반 변위와 마지막 전진 후 정지 거리(`stopped_distance`)를 기록한다. 배치 오차 2 cm, 회전 구간 오차 10°, 전진 오차 15 cm 초과나 로봇과 책상의 접촉 시 실패한다. 10 Hz로 시뮬레이터 골반 자세를 읽어 보정한다. 정지 중에도 자세가 변하고 횡방향 오차는 따로 제한하지 않는다.
+- `astra`, `local`, `plan`은 전체 코드를 파싱한 뒤 등록된 함수에 리터럴 인수만 전달한다. 모델 코드를 Python으로 직접 실행하지 않는다. 생성 실패 시 기본 프로그램으로 대체하지 않는다. 문법 검사를 통과해도 사용자 의도를 오해할 수 있다. `--generate-only`로 먼저 확인할 수 있다.
+- JSON의 `program`에 원문, 모델, 클라이언트 버전 또는 모델 리비전, 코드, 해시와 생성 시간을 기록한다. 생성 코드는 결과 파일 옆 `generated/`에 저장한다. `trace`에 캔 위치, 회전 구간의 상대각, 전진 시작 방향에 투영한 골반 변위와 마지막 전진 후 정지 거리(`stopped_distance`)를 기록한다. 배치 오차 2 cm, 회전 구간 오차 10°, 전진 오차 15 cm 초과나 로봇과 책상의 접촉 시 실패한다. 10 Hz로 시뮬레이터 골반 자세를 읽어 보정한다. 정지 중에도 자세가 변하고 횡방향 오차는 따로 제한하지 않는다.
 - 시뮬레이션 전용이며 언어 모델은 시작할 때 한 번 호출한다. 관절 제어와 동작 중 피드백 처리는 기존 IK와 SteadyTray 정책이 맡는다.
 
 ### Revo2 파지 확인
 
 [AgenticTactileVLA](vendor/agentic_tactile_vla/README.md)의 MIT 코드 중 접촉 추정과 판정 부분을 사용한다. 저자가 G1 + Revo2에서 실물 실험을 보고했으나 공개된 구현은 재작성 후 실물에서 재검증하지 않았다. 별도 GR00T 정책이나 손가락 자동 보정은 사용하지 않는다.
 
-- 로컬 언어 실행과 계획 재생은 캔을 쥐는 동안 50 Hz로 손가락 명령과 측정 위치를 비교한다. 엄지 대립을 제외하고 3개 이상에서 지지 근거가 있어야 들기를 시도한다. 기존 촉각 검사도 그대로 적용한다. `trace`의 `grasp_support`에서 손가락별 근거를 확인한다. 지지 근거는 접촉이나 성공을 보장하지 않는다.
+- Astra·로컬 언어 실행과 계획 재생은 캔을 쥐는 동안 50 Hz로 손가락 명령과 측정 위치를 비교한다. 엄지 대립을 제외하고 3개 이상에서 지지 근거가 있어야 들기를 시도한다. 기존 촉각 검사도 그대로 적용한다. `trace`의 `grasp_support`에서 손가락별 근거를 확인한다. 지지 근거는 접촉이나 성공을 보장하지 않는다.
 - 단일 팔 실기 프로그램 `run_real.py`에서 선택 옵션 `--monitor-grasp`은 같은 위치 판정을 기록한다. 실기 움직임 결정에는 사용하지 않는다. 이 옵션은 추가 직렬 읽기로 지연이 생긴다. 기본값은 꺼져 있다. 실물 검증 전이며 dry-run에서는 측정값이 없어 판정이 비어 있다.
 - [원본 왼손 교정 로그](https://github.com/eliizavetas/agentic-tactile-vla/blob/00fa8f8beb532d866c9efb416de5bb5a3983d9ec/data/raw/ramp_left_20260819_022049.csv)를 내려받아 `python cap_pnp/replay_grasp.py ramp_left_20260819_022049.csv`로 재생할 수 있다. 58개 교정 구간 중 위치만으로 2개, 기록된 모터 신호까지 쓰면 18개에서 세 손가락 이상의 지지 근거가 검출됐다. 교정 구간별 검출 수이며 이 파일에 집기·놓기 성공 여부는 없다. 실기 Touch 값과 MuJoCo 토크에 이 모터 신호의 임계값을 적용하지 않는다.
 

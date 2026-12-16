@@ -16,7 +16,7 @@ ALLOWED_CALLS = {"detect", "plan_side_grasp", "plan_place", "go_ready", "go_home
                  "dict", "sum", "any", "all", "isinstance", "str", "zip", "sorted"}
 
 
-CARRY_CALLS = {"align_to_tray", "grasp_tray", "carry_walk"}
+CARRY_CALLS = {"pick_can", "align_to_tray", "grasp_tray", "carry_walk"}
 
 
 def system_prompt(carry=False):

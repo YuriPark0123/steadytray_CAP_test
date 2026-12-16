@@ -141,7 +141,8 @@ def main():
     print(json.dumps({k: v for k, v in res.items() if k not in ("trace", "timeline")}, indent=1))
     for t in api.trace:
         if t["fn"] in ("align_to_tray", "grasp_tray", "carry_walk", "turn_left", "turn_right",
-                       "walk_forward", "stopped_distance", "place_can", "grasp_support", "fail"):
+                       "walk_forward", "stopped_distance", "place_can", "grasp_support",
+                       "adjust_grasp", "retry_grasp", "verify_lift", "handle_support", "adjust_handle", "fail"):
             print(t["fn"], t["args"], t["out"])
     return 0 if res["success"] else 1
 

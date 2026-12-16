@@ -375,7 +375,7 @@ class RobotAPI:
         object) -> palm 1.5 cm off the object -> slide 4 cm towards the wrist so the opposed thumb clears the object
         -> thumb opposition open -> back off 7 cm.
         Swinging the thumb back while it still touches the object lifts and tips it, hence this order."""
-        q = list(G.SQUEEZE)
+        q = list(getattr(self.robot, "hand_des", G.SQUEEZE))
         p, R = self.robot.palm_pose(self.robot.q_des)
         a, f = R[:, 0], R[:, 2]
         p = p - np.array([0, 0, 0.02]); self.robot.move_palm(p, R, 0.5, settle=0.1)
@@ -406,7 +406,9 @@ class RobotAPI:
     def register_held(self, name="can"):
         """Measure where the held object sits in the hand (head camera on its top tag); falls back to the
         nominal grasp offset if the tag is not visible. Needed by plan_place."""
-        info = self.detect(name)
+        return self._register_from_detection(name, self.detect(name))
+
+    def _register_from_detection(self, name, info):
         p, R = self.robot.palm_pose(self.robot.q_des)
         if info is not None and info["tilt_deg"] < 40:
             off = R.T @ (info["pos"] - p); ax = R.T @ info["axis"]; src = "vision"

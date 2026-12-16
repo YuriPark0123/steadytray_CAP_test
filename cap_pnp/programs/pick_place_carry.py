@@ -2,40 +2,7 @@
 # Reference program written offline against prompts/cap_system.md + prompts/cap_carry.md (not produced by an LLM
 # API call). Replayed with run_chain.py.
 
-def grasp_can(attempt):
-    can = approach('can')
-    if can['tilt_deg'] > 15:
-        fail(f"can is not upright ({can['tilt_deg']:.0f} deg)")
-    plan = plan_side_grasp(can)
-    set_hand('pre_grasp')
-    if not move_palm(plan.pregrasp, duration=1.5):
-        return False
-    if not move_palm(plan.grasp, duration=1.2):
-        return False
-    set_hand('wrap')
-    set_hand('squeeze')
-    wait(0.2)
-    if not is_grasped():
-        set_hand('open')
-        move_palm(plan.pregrasp, duration=1.0)
-        return False
-    if not move_palm(plan.lift, duration=1.2):
-        fail("cannot lift can")
-    wait(0.3)
-    return is_grasped()
-
-
-go_ready()
-held = False
-for attempt in range(2):
-    if grasp_can(attempt):
-        held = True
-        break
-    go_ready()
-if not held:
-    fail('could not grasp the can')
-
-register_held('can')
+pick_can()
 tray = approach('tray')
 place = plan_place(tray, 'can')
 if not move_palm(place.above, duration=1.8):

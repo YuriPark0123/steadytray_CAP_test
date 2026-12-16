@@ -13,7 +13,6 @@ import numpy as np
 import astra_llm
 from api import TaskFailure
 from cap import extract_code
-from grasp_monitor import GraspMonitor
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_MODEL = "Qwen/Qwen3-1.7B"
@@ -95,36 +94,6 @@ class CarrySkills:
     def __init__(self, api):
         self.api = api
         self.last_walk = None
-
-    def pick_can(self):
-        a = self.api
-        a.go_ready()
-        can = a.approach("can")
-        if can["tilt_deg"] > 15:
-            a.fail("can tilted")
-        grip = a.plan_side_grasp(can)
-        a.set_hand("pre_grasp")
-        if not a.move_palm(grip.pregrasp, duration=1.5) or not a.move_palm(grip.grasp, duration=1.2):
-            a.fail("could not reach can")
-        r = a.robot
-        monitor = GraspMonitor(r.m.actuator_ctrlrange[r.act_hand, 1])
-        r.grasp_monitor = monitor
-        try:
-            a.set_hand("wrap")
-            a.set_hand("squeeze")
-            a.wait(0.2)
-        finally:
-            r.grasp_monitor = None
-        evidence = monitor.report()
-        a._log("grasp_support", "position", evidence)
-        if evidence["verdict"] != "FORMED":
-            a.fail("insufficient finger support before lift")
-        if not a.is_grasped() or not a.move_palm(grip.lift, duration=1.2):
-            a.fail("could not lift can")
-        a.wait(0.3)
-        if not a.is_grasped():
-            a.fail("lost can")
-        a.register_held()
 
     def place_can(self, region):
         a = self.api
@@ -216,7 +185,7 @@ class CarrySkills:
 def execute(code, api):
     calls = parse_program(code)
     skills = CarrySkills(api)
-    dispatch = dict(pick_can=skills.pick_can, place_can=skills.place_can, align_to_tray=api.align_to_tray,
+    dispatch = dict(pick_can=api.pick_can, place_can=skills.place_can, align_to_tray=api.align_to_tray,
                     grasp_tray=api.grasp_tray, back_away=skills.back_away, stop=skills.stop)
     try:
         for name, args in calls:

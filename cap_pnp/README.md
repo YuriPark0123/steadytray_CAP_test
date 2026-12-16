@@ -40,6 +40,7 @@ PLAN=$(python -c 'import json; print(json.load(open("results/preview.json"))["pr
 python cap_pnp/run_chain.py --backend plan --program "$PLAN" --out results/replay.json
 python cap_pnp/test_language.py
 python cap_pnp/test_grasp_monitor.py
+python cap_pnp/test_grasp_feedback.py
 ```
 
 - 캔 집기, 놓기, 정렬, 양손 들기, 책상에서 후진하는 순서는 고정이다. 모델은 쟁반 위 위치(중앙 또는 앞 3 cm, 좌우 3 cm), 그 이후 회전과 전진 순서 및 인수를 정한다. 각도를 생략한 좌우 회전은 90°로 요청한다. 회전 10~180°, 전진 0.25~5 m, 최대 8회 후 정지한다. 전방에 책상이 있어 경로에 따라 실패할 수 있다.
@@ -51,7 +52,15 @@ python cap_pnp/test_grasp_monitor.py
 
 [AgenticTactileVLA](vendor/agentic_tactile_vla/README.md)의 MIT 코드 중 접촉 추정과 판정 부분을 사용한다. 저자가 G1 + Revo2에서 실물 실험을 보고했으나 공개된 구현은 재작성 후 실물에서 재검증하지 않았다. 별도 GR00T 정책이나 손가락 자동 보정은 사용하지 않는다.
 
-- Astra·로컬 언어 실행과 계획 재생은 캔을 쥐는 동안 50 Hz로 손가락 명령과 측정 위치를 비교한다. 엄지 대립을 제외하고 3개 이상에서 지지 근거가 있어야 들기를 시도한다. 기존 촉각 검사도 그대로 적용한다. `trace`의 `grasp_support`에서 손가락별 근거를 확인한다. 지지 근거는 접촉이나 성공을 보장하지 않는다.
+운반 시뮬레이션의 `pick_can()`에 피드백을 적용했다. Astra와 로컬 언어 실행, 계획 재생 및 두 운반 예제가 공유한다. 모델이 손가락 각도를 지정하지 않는다.
+
+1. 캔을 쥐는 동안 손가락 목표와 실제 위치를 50 Hz로 비교한다. 세 손가락 이상의 지지 판정과 함께 80 ms에 걸쳐 세 번 연속 닿은 엄지와 나머지 두 손가락 이상에서 굽힘 목표 대비 0.02 rad 이상의 차이를 확인한다. 시뮬레이션의 촉각은 손과 외부 물체의 접촉을 나타내며 물체의 종류를 구분하지 않는다.
+2. 일부만 닿았다면 최대 4회에 걸쳐 닿지 않은 손가락을 회당 최대 0.07 rad 더 닫는다. 보정 중 처음 닿은 손가락에는 최대 0.04 rad를 한 번 더 준다. 처음부터 닿은 손가락은 접촉 유지 중 그대로 둔다. 관절 상한과 기본 쥐기 각도 + 0.12 rad 중 작은 값까지 허용한다.
+3. 접촉이 없거나 보정이 실패하면 엄지부터 풀고 손을 물린다. 카메라로 재측정해 한 번만 재시도한다. 들어 올린 후 접촉이 끊기거나 보이는 캔이 5 cm 이상 따라 올라오지 않으면 중단한다. 들어 올린 순간 태그가 가려지면 연속 접촉으로 판정한 뒤 쟁반 위에서 재측정한다. 공중에서 다시 잡지 않는다.
+4. 손잡이는 양쪽 각각 세 번 연속으로 2개 이상의 링크가 닿아야 한다. 한 링크만 닿은 쪽은 엄지를 0.04 rad씩 최대 세 번 조정한다. 접촉이 없는 쪽이 있으면 보행 정책을 시작하지 않는다.
+
+결과 JSON의 `trace`에서 `grasp_support`, `adjust_grasp`, `retry_grasp`, `verify_lift`, `handle_support`, `adjust_handle`을 확인한다. 자동 보정은 MuJoCo 운반 경로에서만 동작한다.
+
 - 단일 팔 실기 프로그램 `run_real.py`에서 선택 옵션 `--monitor-grasp`은 같은 위치 판정을 기록한다. 실기 움직임 결정에는 사용하지 않는다. 이 옵션은 추가 직렬 읽기로 지연이 생긴다. 기본값은 꺼져 있다. 실물 검증 전이며 dry-run에서는 측정값이 없어 판정이 비어 있다.
 - [원본 왼손 교정 로그](https://github.com/eliizavetas/agentic-tactile-vla/blob/00fa8f8beb532d866c9efb416de5bb5a3983d9ec/data/raw/ramp_left_20260819_022049.csv)를 내려받아 `python cap_pnp/replay_grasp.py ramp_left_20260819_022049.csv`로 재생할 수 있다. 58개 교정 구간 중 위치만으로 2개, 기록된 모터 신호까지 쓰면 18개에서 세 손가락 이상의 지지 근거가 검출됐다. 교정 구간별 검출 수이며 이 파일에 집기·놓기 성공 여부는 없다. 실기 Touch 값과 MuJoCo 토크에 이 모터 신호의 임계값을 적용하지 않는다.
 

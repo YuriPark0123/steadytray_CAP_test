@@ -2,6 +2,8 @@
 Carry stage (after the can stands on the tray). The tray has two upright post handles in the corners nearest to the
 robot. These functions are also available:
 
+  pick_can() -> bool
+      Detect, grasp, check and adjust the can, lift and register it. Raises TaskFailure on failure.
   align_to_tray() -> dict
       Walks until the tray is centred straight ahead at carry distance. Returns a fresh tray detection.
       Call it with the hand empty and after go_home().
@@ -16,7 +18,7 @@ robot. These functions are also available:
 
 For this simulation the right-hand rule applies to the can only. The two-handed stage is mandatory.
 Use this order:
-- Lift the can, register_held('can'), then tray = approach('tray').
+- Call pick_can() once, then tray = approach('tray').
 - Use plan_place(tray) or specify spot as a world xy point near the centre, clear of the posts and tag.
   After moving above it, call register_held('can') again and replan with the same spot before lowering.
 - After release_object(), go_home() and on_tray('can', tray), call align_to_tray(), then grasp_tray().

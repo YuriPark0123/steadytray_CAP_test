@@ -1,5 +1,6 @@
-"""CaP API for the full chain: RobotAPI (pick and place) + three carry functions.
+"""CaP API for the full chain: RobotAPI plus feedback-controlled picking and tray handling.
 
+    pick_can()        grasp, adjust or retry, then verify the lift
     align_to_tray()   walk (stock locomotion) until the tray is centred in front of the robot at carry distance
     grasp_tray()      both hands to the handles, close, hand over to SteadyTray and lift
     carry_walk(...)   velocity command to the policy while it balances the tray
@@ -13,6 +14,7 @@ import task_config as C
 from api import RobotAPI, TaskFailure, HOME_VIA_PALM, MIN_DESK_CLEAR
 from perception import tray_from_tag
 import grasp_config as G
+import grasp_feedback
 
 
 # where the place spot should be relative to the pelvis: the right arm sets the can down and backs off within its
@@ -22,6 +24,14 @@ PLACE_STANCE = (0.39, -0.04)
 
 class CarryAPI(RobotAPI):
     vision_servo: bool = True      # False: the hand approach uses the simulator's tray pose instead of the camera
+
+    def pick_can(self):
+        return grasp_feedback.pick_can(self)
+
+    def lower_until_contact(self, max_dist=0.12):
+        if self.holding and not self.is_grasped():
+            self.fail("lost can during transfer")
+        return super().lower_until_contact(max_dist)
 
     def _observe(self):
         obs, frame = super()._observe()
@@ -218,6 +228,30 @@ class CarryAPI(RobotAPI):
                 return path, width
         self.fail("no reachable collision-free path to the handle waiting poses")
 
+    def _check_handles(self):
+        """Require sustained bilateral contact before enabling the walking controller."""
+        r = self.robot
+        for attempt in range(4):
+            r.step(0.22 if not attempt else 0.04)
+            counts = [r.post_contacts()]
+            for _ in range(2):
+                r.step(0.04)
+                counts.append(r.post_contacts())
+            contacts = [min(side) for side in zip(*counts)]
+            self._log("handle_support", attempt, dict(min_contacts=contacts))
+            if min(contacts) >= 2:
+                return contacts
+            if attempt == 3 or min(contacts) == 0 or r.desk_contacts:
+                self.fail(f"insufficient bilateral post contact: {contacts}")
+            # Four fingers already command full flexion. Nudge only the thumb on
+            # a partially supported post, keeping the wrist and other hand still.
+            for side, target, count in zip(("left", "right"), (r.hand_des_l, r.hand_des), contacts):
+                if count == 1:
+                    self._log("adjust_handle", side, dict(thumb_delta_rad=0.04))
+                    for _ in range(5):
+                        target[1] += 0.008
+                        r.step(0.02)
+
     def grasp_tray(self):
         """Grasp both tray handles and lift the tray. The robot must stand lined up (align_to_tray()).
         From here on the SteadyTray policy balances the robot; use carry_walk() to move."""
@@ -258,10 +292,8 @@ class CarryAPI(RobotAPI):
         if err > 0.010:
             self.fail(f"wrist missed handle by {1000 * err:.1f} mm")
         r.set_hands(K.HANDLE_CLOSE, 1.0, which=[0, 1]); r.step(0.1)
-        r.set_hands(K.HANDLE_CLOSE, 1.3, which=[2, 3, 4, 5]); r.step(0.3)
-        contacts = r.post_contacts()
-        if min(contacts) < 2:
-            self.fail(f"insufficient bilateral post contact: {contacts}")
+        r.set_hands(K.HANDLE_CLOSE, 1.3, which=[2, 3, 4, 5])
+        contacts = self._check_handles()
         # No base motion while inserting fingers. Release only after both hands close.
         r.start_policy()
         r.cmd[0] = K.LIFT_VX
@@ -307,5 +339,5 @@ class CarryAPI(RobotAPI):
 
     def namespace(self):
         ns = super().namespace()
-        ns.update(align_to_tray=self.align_to_tray, grasp_tray=self.grasp_tray, carry_walk=self.carry_walk)
+        ns.update(pick_can=self.pick_can, align_to_tray=self.align_to_tray, grasp_tray=self.grasp_tray, carry_walk=self.carry_walk)
         return ns

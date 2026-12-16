@@ -6,6 +6,7 @@
 import argparse
 import json
 import os
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -16,6 +17,7 @@ import carry_config as K  # load the carry layout before build_scene
 import carry_scene
 import task_config as C
 import cap
+import language_carry
 from carry_robot import G1CarrySim
 from carry_api import CarryAPI
 
@@ -68,10 +70,12 @@ def summarize(sim, api, ok, err):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--program", default=str(HERE / "programs/pick_place_carry.py"))
-    ap.add_argument("--backend", choices=["file", "anthropic"], default="file")
+    ap.add_argument("--program", help="replay a trusted file or a restricted local plan")
+    ap.add_argument("--backend", choices=["file", "anthropic", "local", "plan"],
+                    help="default: local for --instruction, otherwise file")
     ap.add_argument("--model")
-    ap.add_argument("--instruction", default=INSTRUCTION)
+    ap.add_argument("--instruction", help="generate a fresh program from natural language")
+    ap.add_argument("--generate-only", action="store_true", help="print and save the program without moving")
     ap.add_argument("--policy", help="JIT policy (default: carry_config.POLICY)")
     ap.add_argument("--elbow-bias", type=float, default=K.ELBOW_BIAS, help="flexion correction in radians")
     ap.add_argument("--video", type=Path)
@@ -81,8 +85,37 @@ def main():
     ap.add_argument("--seed", type=int, help="randomize layout, desk height, can size and mass")
     ap.add_argument("--gt_servo", action="store_true", help="diagnostic: use simulator tray pose for final approach")
     args = ap.parse_args()
-    code, meta = cap.generate(args.instruction, args.backend, args.model, args.program,
-                              save_dir=HERE / "programs/generated", carry=True)
+    backend = args.backend or ("local" if args.instruction is not None else "file")
+    if args.program and backend not in ("file", "plan"):
+        ap.error("choose either a program to replay or an instruction to generate")
+    if args.instruction is not None and backend in ("file", "plan"):
+        ap.error("replay does not use instructions")
+    if backend == "local" and args.instruction is None:
+        ap.error("--backend local needs --instruction")
+    if backend == "plan" and not args.program:
+        ap.error("--backend plan needs --program")
+    try:
+        if backend == "local":
+            code, meta = language_carry.generate(
+                args.instruction, args.model,
+                args.out.parent / "generated")
+        elif backend == "plan":
+            code = Path(args.program).read_text()
+            language_carry.parse_program(code)
+            meta = dict(backend="plan", source=args.program, code=code)
+        else:
+            code, meta = cap.generate(args.instruction or INSTRUCTION, backend, args.model,
+                                      args.program or str(HERE / "programs/pick_place_carry.py"),
+                                      save_dir=HERE / "programs/generated", carry=True)
+    except (ValueError, SyntaxError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        ap.error(str(exc))
+    execute = language_carry.execute if backend in ("local", "plan") else cap.execute
+    if backend in ("local", "plan") or args.generate_only:
+        print("Program:", meta.get("saved", args.program or backend), "\n" + code, flush=True)
+    if args.generate_only:
+        args.out.parent.mkdir(exist_ok=True, parents=True)
+        args.out.write_text(json.dumps(dict(program=meta), ensure_ascii=False, indent=2) + "\n")
+        return 0
     scene = layout(args)
     with tempfile.TemporaryDirectory() as tmp:
         xml = carry_scene.build(out=os.path.join(tmp, "scene.xml"), obj_pos=scene["obj_pos"],
@@ -97,17 +130,18 @@ def main():
             api.vision_servo = not args.gt_servo
             t0 = time.monotonic()
             sim.step(0.5)
-            ok, err = cap.execute(code, api)
+            ok, err = execute(code, api)
             res = summarize(sim, api, ok, err)
             res.update(noslip_iterations=sim.noslip, elbow_bias=sim.elbow_bias, layout=scene, program=meta, policy=args.policy or K.POLICY, vision_servo=api.vision_servo,
                        wall=round(time.monotonic() - t0, 1))
         finally:
             sim.close()
     args.out.parent.mkdir(exist_ok=True, parents=True)
-    args.out.write_text(json.dumps(res, indent=1, default=str) + "\n")
+    args.out.write_text(json.dumps(res, indent=1, default=str, ensure_ascii=False) + "\n")
     print(json.dumps({k: v for k, v in res.items() if k not in ("trace", "timeline")}, indent=1))
     for t in api.trace:
-        if t["fn"] in ("align_to_tray", "grasp_tray", "carry_walk", "fail"):
+        if t["fn"] in ("align_to_tray", "grasp_tray", "carry_walk", "turn_left", "turn_right",
+                       "walk_forward", "stopped_distance", "place_can", "grasp_support", "fail"):
             print(t["fn"], t["args"], t["out"])
     return 0 if res["success"] else 1
 

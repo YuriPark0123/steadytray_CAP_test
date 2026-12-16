@@ -16,11 +16,39 @@ python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/s
 ```
 
 - `run_chain.py`의 기본 프로그램은 캔을 쟁반 중앙 부근에 놓고 양손으로 잡아 후진, 좌회전, 전진, 정지를 수행한다. `carry_right.py`는 정중앙에 놓고 오른쪽으로 돌아 짧게 걷는다. 둘 다 오프라인 예제다.
-- 기본값인 `--backend file`은 저장된 코드를 재생한다. 새 지시로 프로그램을 생성하려면 `ANTHROPIC_API_KEY`와 `CAP_MODEL`을 설정하고 `--backend anthropic --instruction "…"`을 쓴다. 외부 API에 프롬프트와 지시문을 전송하며 생성물은 `cap_pnp/programs/generated/`에 기록된다. AST 검사는 완전한 실행 격리를 제공하지 않는다.
+- 지시문을 생략하면 `--backend file`로 저장된 코드를 재생한다. 외부 모델을 쓰려면 `ANTHROPIC_API_KEY`와 `CAP_MODEL`을 설정하고 `--backend anthropic --instruction "…"`을 쓴다. 외부 API에 프롬프트와 지시문을 전송하며 생성물은 `cap_pnp/programs/generated/`에 기록된다. AST 검사는 완전한 실행 격리를 제공하지 않는다.
 - `--seed N`으로 한 조건을 재현한다. 시작 위치는 뒤로 0~4 cm, 좌우 ±2 cm, 쟁반은 앞뒤 ±5 mm, 좌우 ±2 cm, yaw ±3°, 책상은 725~735 mm다. 캔 반지름은 30~34 mm, 높이는 110~130 mm, 질량은 120~200 g이다. 캔과 쟁반 치수는 주어진 값이다.
 - `--policy 경로`로 다른 TorchScript 정책을 시험한다. 기본 `--elbow-bias 0.14`는 기존 정책에서 하중에 따른 팔 처짐을 보정한다. 새 정책에서는 `--elbow-bias 0`도 비교한다.
 - `success`는 프로그램 정상 종료, 들기 2 cm 이상, 운반 중 골반 최대 변위 20 cm 초과 및 50 Hz 안정성 검사를 요구한다. 양 기둥 접촉 유지, 골반 높이 55 cm 초과, 쟁반 기울기 25° 미만, 캔 기울기 30° 미만, 캔 중심이 평평한 면 안쪽이고 바닥 높이 오차가 15 mm 미만인지 확인한다. 명령 경로를 정밀 추종했는지는 따로 평가해야 한다. 정상 통과 시 종료 코드 0이다.
 - `tray_vision`은 검출된 쟁반 포즈와 시뮬레이터 기준값의 최대 절대 오차다. `desk_contacts`는 50 Hz에서 관찰한 로봇과 책상의 접촉 링크다. `timeline`은 정책 전환부터 2 Hz로 저장하고 `carry`는 들어 올린 뒤 보행 구간만 집계한다.
+
+### 한국어 지시로 운반 프로그램 생성하기
+
+`--instruction`을 주면 로컬 Qwen3가 매번 동작 호출을 생성한다. 설치된 MuJoCo 환경에서 실행한다. 모델을 실행하는 Python에는 PyTorch와 Transformers가 필요하다(시험 버전 2.10, 4.57.6). 기본 모델 `Qwen/Qwen3-1.7B`를 Hugging Face 캐시에 준비하거나 `--model`에 로컬 모델 폴더를 지정한다. 실행 중 모델을 다운로드하지 않는다.
+
+```bash
+export MUJOCO_GL=egl
+# 별도 모델 환경을 쓰는 경우 CAP_LLM_PYTHON에 그 환경의 python 실행 파일을 지정한다.
+python cap_pnp/run_chain.py --instruction '캔을 쟁반에 올리고 오른쪽으로 돌아서 2m 걸어가' --out results/right.json
+python cap_pnp/run_chain.py --instruction '캔을 쟁반 오른쪽에 올려놓고 쟁반을 들어 좌회전 135도 한 다음 1.2미터 걸어가.' --generate-only --out results/preview.json
+PLAN=$(python -c 'import json; print(json.load(open("results/preview.json"))["program"]["saved"])')
+python cap_pnp/run_chain.py --backend plan --program "$PLAN" --out results/replay.json
+python cap_pnp/test_language.py
+python cap_pnp/test_grasp_monitor.py
+```
+
+- 캔 집기, 놓기, 정렬, 양손 들기, 책상에서 후진하는 순서는 고정이다. 모델은 쟁반 위 위치(중앙 또는 앞 3 cm, 좌우 3 cm), 그 이후 회전과 전진 순서 및 인수를 정한다. 각도를 생략한 좌우 회전은 90°로 요청한다. 회전 10~180°, 전진 0.25~5 m, 최대 8회 후 정지한다. 전방에 책상이 있어 경로에 따라 실패할 수 있다.
+- `local`과 `plan`은 전체 코드를 파싱한 뒤 등록된 함수에 리터럴 인수만 전달한다. 모델 코드를 Python으로 직접 실행하지 않는다. 생성 실패 시 기본 프로그램으로 대체하지 않는다. 문법 검사를 통과해도 사용자 의도를 오해할 수 있다. `--generate-only`로 먼저 확인할 수 있다.
+- JSON의 `program`에 원문, 모델, 리비전, 코드, 해시와 생성 시간을 기록한다. 생성 코드는 결과 파일 옆 `generated/`에 저장한다. `trace`에 캔 위치, 회전 구간의 상대각, 전진 시작 방향에 투영한 골반 변위와 마지막 전진 후 정지 거리(`stopped_distance`)를 기록한다. 배치 오차 2 cm, 회전 구간 오차 10°, 전진 오차 15 cm 초과나 로봇과 책상의 접촉 시 실패한다. 10 Hz로 시뮬레이터 골반 자세를 읽어 보정한다. 정지 중에도 자세가 변하고 횡방향 오차는 따로 제한하지 않는다.
+- 시뮬레이션 전용이며 언어 모델은 시작할 때 한 번 호출한다. 관절 제어와 동작 중 피드백 처리는 기존 IK와 SteadyTray 정책이 맡는다.
+
+### Revo2 파지 확인
+
+[AgenticTactileVLA](vendor/agentic_tactile_vla/README.md)의 MIT 코드 중 접촉 추정과 판정 부분을 사용한다. 저자가 G1 + Revo2에서 실물 실험을 보고했으나 공개된 구현은 재작성 후 실물에서 재검증하지 않았다. 별도 GR00T 정책이나 손가락 자동 보정은 사용하지 않는다.
+
+- 로컬 언어 실행과 계획 재생은 캔을 쥐는 동안 50 Hz로 손가락 명령과 측정 위치를 비교한다. 엄지 대립을 제외하고 3개 이상에서 지지 근거가 있어야 들기를 시도한다. 기존 촉각 검사도 그대로 적용한다. `trace`의 `grasp_support`에서 손가락별 근거를 확인한다. 지지 근거는 접촉이나 성공을 보장하지 않는다.
+- 단일 팔 실기 프로그램 `run_real.py`에서 선택 옵션 `--monitor-grasp`은 같은 위치 판정을 기록한다. 실기 움직임 결정에는 사용하지 않는다. 이 옵션은 추가 직렬 읽기로 지연이 생긴다. 기본값은 꺼져 있다. 실물 검증 전이며 dry-run에서는 측정값이 없어 판정이 비어 있다.
+- [원본 왼손 교정 로그](https://github.com/eliizavetas/agentic-tactile-vla/blob/00fa8f8beb532d866c9efb416de5bb5a3983d9ec/data/raw/ramp_left_20260819_022049.csv)를 내려받아 `python cap_pnp/replay_grasp.py ramp_left_20260819_022049.csv`로 재생할 수 있다. 58개 교정 구간 중 위치만으로 2개, 기록된 모터 신호까지 쓰면 18개에서 세 손가락 이상의 지지 근거가 검출됐다. 교정 구간별 검출 수이며 이 파일에 집기·놓기 성공 여부는 없다. 실기 Touch 값과 MuJoCo 토크에 이 모터 신호의 임계값을 적용하지 않는다.
 
 ### 동작과 검증 범위
 
@@ -96,7 +124,7 @@ python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/s
 - 운반 중 손 안에서 캔이 손바닥 법선 축으로 회전한다(약 16° → 25~30°). 이 상태로 내려놓으면 넘어지는 실패가 남아 있다. 완전 수직 보정은 손목 관절 한계 때문에 대부분 닿지 않는다.
 - 캔 질량이 200 g을 넘으면 운반 중 미끄러짐이 늘어난다. sim 손가락 토크 상한(구동 관절당 1.5 Nm)은 가정값이므로 실제 Revo2 그립력으로 다시 확인해야 한다.
 - 하체는 sim에서 고정했다. 실기에서는 Unitree 기본 균형 제어기(서 있는 loco 모드)가 허리 앞숙임과 팔 반력을 견딘다고 가정한다.
-- LLM을 실제로 호출하는 경로(`--backend anthropic`)는 서버에 API 키가 없어 실행하지 못했다. 대신 프롬프트만 받은 별도 LLM 인스턴스가 쓴 프로그램으로 프롬프트가 충분한지 검증했다.
+- 단일 팔 실험의 외부 모델 경로(`--backend anthropic`)는 서버에 API 키가 없어 실행하지 못했다. 대신 프롬프트만 받은 별도 LLM 인스턴스가 쓴 프로그램으로 프롬프트가 충분한지 검증했다.
 
 ## 실물 셋업 (task_config.py와 반드시 일치)
 - **캔**: 원통 Ø64 × 120 mm(355 ml 캔 크기), **질량 80~200 g 권장**(빈 캔에 무게 추를 넣거나 3D 프린팅). 뚜껑 중앙에 tag16h5 **ID0, 검은 사각형 40 mm**(흰 여백 1칸 포함 53 mm, 평평하게).

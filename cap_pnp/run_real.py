@@ -14,6 +14,24 @@ import cap
 from api import RobotAPI
 from real_robot import G1Revo2Real
 
+
+class MonitoredAPI(RobotAPI):
+    """Optional diagnostic. The existing tactile decision remains authoritative."""
+
+    def set_hand(self, posture, duration=0.7):
+        from grasp_monitor import GraspMonitor
+        r = self.robot
+        if posture == "wrap":
+            r.grasp_monitor = GraspMonitor(r.hand.SIM_MAX) if r.hand.sdk is not None else None
+        elif posture != "squeeze":
+            r.grasp_monitor = None
+        super().set_hand(posture, duration)
+        if posture == "squeeze":
+            report = r.grasp_monitor.report() if r.grasp_monitor is not None else None
+            self._log("grasp_support", "position", report)
+            r.grasp_monitor = None
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--iface", required=True, help="network interface connected to the robot (e.g. eth0)")
@@ -22,13 +40,15 @@ if __name__ == "__main__":
     ap.add_argument("--model", default=None, help="model id for --backend anthropic (or $CAP_MODEL)")
     ap.add_argument("--instruction", default="Pick up the can from the desk with a side grasp and put it upright on the tray.")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--monitor-grasp", action="store_true",
+                    help="log extra Revo2 position reads during closure (adds serial latency)")
     args = ap.parse_args()
 
     code, meta = cap.generate(args.instruction, args.backend, args.model, args.program,
                               save_dir=os.path.join(HERE, "programs", "generated"))
     print("program:", meta); print(code)
     robot = G1Revo2Real(args.iface, dry_run=args.dry_run)
-    api = RobotAPI(robot)
+    api = MonitoredAPI(robot) if args.monitor_grasp else RobotAPI(robot)
     if not args.dry_run:
         input("Robot standing, desk clear except can + tray, e-stop ready. Press Enter to engage the arm ...")
         robot.engage()

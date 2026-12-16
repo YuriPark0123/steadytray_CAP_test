@@ -75,6 +75,7 @@ class G1CarrySim(G1Revo2Sim):
         self.post_ids = [m.geom(f"{side}_post").id for side in self.arms]
         self.desk_id = m.geom("desk").id
         self.desk_contacts = set()
+        self.grasp_monitor = None
         self.noslip = m.opt.noslip_iterations
         self.pose_errors = []
         self._writer = None
@@ -84,6 +85,8 @@ class G1CarrySim(G1Revo2Sim):
     def _ctrl(self):
         d = self.d
         if self._steps % 10 == 0:
+            if self.grasp_monitor is not None:
+                self.grasp_monitor.sample(d.time, self.hand_des, d.actuator_length[self.act_hand])
             for pair in d.contact.geom:
                 if self.desk_id in pair:
                     other = pair[1] if pair[0] == self.desk_id else pair[0]

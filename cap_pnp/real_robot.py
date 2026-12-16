@@ -168,6 +168,7 @@ class G1Revo2Real:
         self.names = [self.m.joint(j).name for j in range(29)]
         self.dry_run = dry_run
         self.hand = Revo2Adapter(dry_run=dry_run)
+        self.grasp_monitor = None
         self.q_meas = np.zeros(29); self.dq_meas = np.zeros(29)
         self._have_state = threading.Event()
         self.q_des = None; self.weight = 0.0
@@ -308,7 +309,11 @@ class G1Revo2Real:
     def set_hand(self, q6, duration=0.6):
         q0 = self.hand.q_cmd.copy(); q6 = np.asarray(q6, float); n = max(2, int(duration * 50))
         for i in range(1, n + 1):
-            self.hand.set_positions(q0 + i / n * (q6 - q0)); time.sleep(duration / n)
+            self.hand.set_positions(q0 + i / n * (q6 - q0))
+            time.sleep(duration / n)
+            if self.grasp_monitor is not None:
+                measured = self.hand.get_positions()
+                self.grasp_monitor.sample(time.monotonic(), self.hand.q_cmd, measured)
 
     def tactile(self):
         return self.hand.touch()

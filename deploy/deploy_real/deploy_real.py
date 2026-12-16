@@ -54,8 +54,12 @@ JOINT_LIMIT_IGNORE = [4, 5, 10, 11]
 class Controller:
     def __init__(self, config: Config, base_policy_path: str, residual_policy_path: Optional[str] = None,
                  encoder_seq_len: int = 32, enable_auto_switch: bool = False, max_detection_timeout: float = 0.5,
-                 soft_limit_factor: float = 1.7) -> None:
+                 soft_limit_factor: float = 1.7, tag_source: str = "local", tag_port: int = 9870,
+                 stop_on_tag_loss: bool = True) -> None:
         self.config = config
+        self.stop_on_tag_loss = stop_on_tag_loss
+        self.tag_lost_reported = False
+        self.last_latency_print = time.time()
         self.remote_controller = RemoteController()
 
         # Auto-switching parameters
@@ -130,8 +134,13 @@ class Controller:
         self.apriltag_detector = None
         if object_obs_size is not None:
             # Imported lazily so that standard policies can run without camera dependencies
-            from scripts.apriltag_camera import AprilTagDetector
-            self.apriltag_detector = AprilTagDetector(object_obs_size=object_obs_size, **config.camera)
+            if tag_source == "udp":
+                # Camera on another computer (e.g. G1 head D435i on PC2), see deploy/scripts/tag_bridge.py
+                from scripts.tag_bridge import UdpTagSource
+                self.apriltag_detector = UdpTagSource(port=tag_port, object_obs_size=object_obs_size)
+            else:
+                from scripts.apriltag_camera import AprilTagDetector
+                self.apriltag_detector = AprilTagDetector(object_obs_size=object_obs_size, **config.camera)
             self.apriltag_detector.start()
             time.sleep(2)
             print(f"AprilTag detector initialized with object_obs_size={object_obs_size}")
@@ -141,6 +150,7 @@ class Controller:
         self.encoder_obs_dim = encoder_obs_dim
         self.encoder_frame_stack = deque(maxlen=encoder_seq_len)
         self.reset_encoder_history()
+        self.warmup_policies(object_obs_size)
 
         # G1 uses the hg message type
         self.low_cmd = unitree_hg_msg_dds__LowCmd_()
@@ -159,6 +169,28 @@ class Controller:
 
         # Initialize the command message
         init_cmd_hg(self.low_cmd, self.mode_machine_, self.mode_pr_)
+
+    def warmup_policies(self, object_obs_size, n: int = 5):
+        """Run dummy inferences so the first real control step is not slowed by TorchScript
+        profiling/optimization (~110 ms on the first call, measured in the MuJoCo HIL test)."""
+        default_robot = self.config.default_angles[self.config.policy_to_robot]
+        obj = None if object_obs_size is None else np.zeros(object_obs_size, dtype=np.float32)
+        for policy, ptype in ((self.base_policy, self.base_policy_type),
+                              (self.residual_policy, self.residual_policy_type)):
+            if policy is None:
+                continue
+            fs = deque(self.frame_stack, maxlen=self.frame_stack.maxlen)
+            efs = deque(self.encoder_frame_stack, maxlen=self.encoder_frame_stack.maxlen)
+            t0 = time.time()
+            for _ in range(n):
+                compute_policy_action(policy=policy, frame_stack=fs, qj=default_robot.copy(),
+                                      dqj=np.zeros(self.num_actions, dtype=np.float32),
+                                      quat=np.array([1, 0, 0, 0], dtype=np.float32),
+                                      omega=np.zeros(3, dtype=np.float32), cmd=np.zeros(3, dtype=np.float32),
+                                      previous_action=np.zeros(self.num_actions, dtype=np.float32),
+                                      config=self.config, object_obs=obj if ptype == 'distillation' else None,
+                                      policy_type=ptype, encoder_frame_stack=efs)
+            print(f"Policy warm-up done ({ptype}, {n} runs, {1e3 * (time.time() - t0):.0f} ms)")
 
     def reset_encoder_history(self):
         """Fill the encoder history with zeros (used at startup and on every policy switch)."""
@@ -245,7 +277,16 @@ class Controller:
         default_pos_robot = self.config.default_angles[self.config.policy_to_robot]
         motor_cmds = self.low_cmd.motor_cmd
 
-        while self.remote_controller.button[KeyMap.A] != 1:
+        last_warn = 0.0
+        while True:
+            if self.remote_controller.button[KeyMap.A] == 1:
+                # The object-aware policy tips the cup within ~0.4 s when it gets no valid object pose
+                # (MuJoCo test), so only start once the AprilTag is actually tracked.
+                if self.apriltag_detector is None or self.apriltag_detector.is_target_detected():
+                    break
+                if time.time() - last_warn > 1.0:
+                    print("A ignored: AprilTag not visible. Check the tag/camera before starting.")
+                    last_warn = time.time()
             # Hold all motors at the default pose
             for motor_idx in range(self.num_actions):
                 cmd = motor_cmds[motor_idx]
@@ -345,6 +386,28 @@ class Controller:
                 if self.apriltag_detector.get_time_since_last_detection() > self.max_detection_timeout:
                     self.switch_policy(False, "object not visible")
 
+        # Tag lost for too long while an object-aware policy is active: stop walking (zero velocity
+        # command) instead of acting on a stale object pose. Robot keeps balancing in place.
+        if self.apriltag_detector is not None and self.stop_on_tag_loss and self.current_policy_type == 'distillation':
+            if self.apriltag_detector.get_time_since_last_detection() > self.max_detection_timeout:
+                cmd[:] = 0.0
+                if not self.tag_lost_reported:
+                    print("AprilTag lost -> velocity command forced to zero")
+                    self.tag_lost_reported = True
+            elif self.tag_lost_reported:
+                print("AprilTag visible again -> joystick commands enabled")
+                self.tag_lost_reported = False
+
+        # Periodic camera latency report (capture -> pose). Trained with 0-60 ms object-obs delay;
+        # MuJoCo tests tolerate <= 75 ms and fail from 100 ms.
+        if self.apriltag_detector is not None and time.time() - self.last_latency_print > 5.0:
+            self.last_latency_print = time.time()
+            stats = self.apriltag_detector.get_latency_stats()
+            if stats is not None:
+                flag = "  <-- TOO HIGH (>75 ms)" if stats["p95_ms"] > 75 else ""
+                print(f"[tag latency] p50 {stats['p50_ms']:.0f} ms  p95 {stats['p95_ms']:.0f} ms  "
+                      f"max {stats['max_ms']:.0f} ms ({stats['source']}){flag}")
+
         # Policy inference
         self.action, target_dof_pos = compute_policy_action(
             policy=self.current_policy,
@@ -413,6 +476,12 @@ if __name__ == "__main__":
     parser.add_argument("--soft_limit_factor", type=float, default=1.7,
                         help="Scale of the joint range used by the joint-limit emergency stop "
                              "(1.0 = hardware limits, lower = more conservative)")
+    parser.add_argument("--tag_source", choices=["local", "udp"], default="local",
+                        help="local: RealSense on this PC; udp: receive from deploy/scripts/tag_bridge.py")
+    parser.add_argument("--tag_port", type=int, default=9870, help="UDP port for --tag_source udp")
+    parser.add_argument("--no_stop_on_tag_loss", action="store_true",
+                        help="Do NOT zero the velocity command when the AprilTag is lost "
+                             "for longer than --max_detection_timeout")
     args = parser.parse_args()
 
     config = Config(args.config)
@@ -421,7 +490,8 @@ if __name__ == "__main__":
     ChannelFactoryInitialize(0, args.net)
 
     controller = Controller(config, args.policy, args.residual_policy, args.encoder_seq_len,
-                            args.enable_auto_switch, args.max_detection_timeout, args.soft_limit_factor)
+                            args.enable_auto_switch, args.max_detection_timeout, args.soft_limit_factor,
+                            args.tag_source, args.tag_port, not args.no_stop_on_tag_loss)
 
     try:
         # Zero torque state, press START to continue

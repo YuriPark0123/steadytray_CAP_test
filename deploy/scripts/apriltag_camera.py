@@ -1,5 +1,6 @@
 import threading
 import time
+from collections import deque
 from typing import Tuple
 import pyrealsense2 as rs
 import numpy as np
@@ -77,6 +78,10 @@ class AprilTagDetector:
         self.target_detected = False
         self.last_detection_time = 0.0
 
+        # Latency bookkeeping: frame capture -> pose available (seconds), see _frame_host_time()
+        self.latencies = deque(maxlen=300)
+        self.latency_source = "unknown"
+
         # transform
         self.transform = np.eye(4,4)
         self.transform[:3, :3] = np.array([
@@ -100,8 +105,15 @@ class AprilTagDetector:
         width, height = self.resolution
         self.config.enable_stream(rs.stream.color, width, height, rs.format.bgr8, self.fps)
         
-        self.pipeline.start(self.config)
-        
+        profile = self.pipeline.start(self.config)
+        # Ask for host-clock (global time) timestamps so capture->pose latency can be measured
+        try:
+            for sensor in profile.get_device().query_sensors():
+                if sensor.supports(rs.option.global_time_enabled):
+                    sensor.set_option(rs.option.global_time_enabled, 1)
+        except Exception as e:
+            print(f"Could not enable global time: {e}")
+
         # get intrinsic
         profile = self.pipeline.get_active_profile()
         color_profile = rs.video_stream_profile(profile.get_stream(rs.stream.color))
@@ -172,6 +184,34 @@ class AprilTagDetector:
         return pose_obs, quat_wxyz
     
     
+    def _frame_host_time(self, frame):
+        """Host-clock time (s) at which `frame` was captured, or None if unknown.
+
+        Prefers the global/system-time frame timestamp (capture time, in host clock);
+        falls back to the USB arrival time metadata (excludes exposure + transfer).
+        """
+        try:
+            domain = frame.get_frame_timestamp_domain()
+            if domain in (rs.timestamp_domain.global_time, rs.timestamp_domain.system_time):
+                self.latency_source = "capture"
+                return frame.get_timestamp() / 1000.0
+            if frame.supports_frame_metadata(rs.frame_metadata_value.time_of_arrival):
+                self.latency_source = "arrival (lower bound)"
+                return frame.get_frame_metadata(rs.frame_metadata_value.time_of_arrival) / 1000.0
+        except Exception:
+            pass
+        return None
+
+    def get_latency_stats(self):
+        """Return dict with p50/p95/max of capture->pose latency in ms over the last ~300 detections."""
+        with self.detection_lock:
+            lat = np.array(self.latencies, dtype=np.float64)
+        if lat.size == 0:
+            return None
+        return {"n": int(lat.size), "p50_ms": 1e3 * float(np.percentile(lat, 50)),
+                "p95_ms": 1e3 * float(np.percentile(lat, 95)), "max_ms": 1e3 * float(lat.max()),
+                "source": self.latency_source}
+
     def _detection_loop(self):
         """Main detection loop running in background thread"""
         while self.running:
@@ -196,9 +236,12 @@ class AprilTagDetector:
                     if detection.tag_id == self.tag_id:
                         try:
                             pose_obs, object_quat = self._process_detection(detection)
-                            
+                            t_frame = self._frame_host_time(color_frame)
+
                             # Store latest pose and detection status (thread-safe)
                             with self.detection_lock:
+                                if t_frame is not None:
+                                    self.latencies.append(time.time() - t_frame)
                                 self.latest_pose = pose_obs
                                 self.last_object_quat = object_quat
                                 self.target_detected = True
@@ -332,6 +375,7 @@ if __name__ == "__main__":
             print(f"Time since last detection: {detector.get_time_since_last_detection():.3f}s")
             print(f"Obs: {detector.get_object_obs()}")
             print(f"Quat [w,x,y,z]: {detector.get_last_quat()}")
+            print(f"Latency capture->pose: {detector.get_latency_stats()}")
             print("---")
             time.sleep(0.02)
     except KeyboardInterrupt:

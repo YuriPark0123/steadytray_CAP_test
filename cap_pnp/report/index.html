@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1 Revo2 CaP 집기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ecff);--mute:light-dark(#4a5070,#a3abcf);--pale:light-dark(#eef2ff,#141a33);--line:light-dark(#d5dcf5,#27305a);--co:#1240e0;--ok:light-dark(#1240e0,#7d9bff);--bad:light-dark(#d1335b,#ff7a99)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.6vw,48px)}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--co);color:#fff}
+.strip p{color:#dfe6ff}
+.strip .sub{font-size:17px;margin-top:12px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+video,img{width:100%;max-width:100%;display:block;border-radius:6px;background:#000}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fig{background:var(--bg);padding:14px 16px}
+.fig b{display:block;font:600 34px/1.05 "Space Grotesk",sans-serif;color:var(--ok)}
+.fig span{font-size:14px;color:var(--mute)}
+.pale{background:var(--pale)}
+.bars{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center}
+.row .lab{font-size:15px}
+.row .lab small{display:block;color:var(--mute);font-size:13px}
+.trk{height:22px;background:light-dark(#dfe5fb,#1c2448);border-radius:4px;overflow:hidden}
+.trk i{display:block;height:100%;background:var(--ok)}
+.row .v{font:600 17px "Space Grotesk",sans-serif;text-align:end}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.card{border-top:3px solid var(--co);padding-top:12px}
+.card.bad{border-top-color:var(--bad)}
+ol,ul{margin:0;padding-inline-start:1.3em}
+li{margin-bottom:6px}
+code{font-size:14px;background:var(--pale);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--pale);padding:14px;border-radius:6px;overflow-x:auto;font-size:14px;line-height:1.5}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;counter-reset:s}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:14px}
+.step b{display:block;font-family:"Space Grotesk",sans-serif;font-size:15px;margin-bottom:4px}
+.warn{color:var(--bad);font-weight:600}
+@media(max-width:860px){.hero,.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) 4.5em}.row .trk{grid-column:1 / -1;order:3}}
+</style>
+</head>
+<body>
+
+<section class="band strip">
+  <div class="wrap">
+    <h1>Revo2 측면 잡기로 캔을 트레이에 세웠다: 공칭 배치 94~100% 성공</h1>
+    <p class="sub">G1 29-DoF + BrainCo Revo2 Touch 오른손, Code-as-Policy, MuJoCo 검증 (2026-12-16). 하드웨어 실행은 아직 하지 않았다.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap hero">
+    <div>
+      <video src="../videos/demo_nominal.mp4" controls muted playsinline loop preload="metadata"></video>
+      <p class="cap">공칭 배치 1회(23.6 s, sim 시간). 오른쪽 위 작은 화면은 정책이 실제로 보는 머리 D435 영상이다.</p>
+    </div>
+    <div>
+      <div class="figs">
+        <div class="fig"><b>97%</b><span>공칭 배치 30회 (29/30)</span></div>
+        <div class="fig"><b>94%</b><span>공칭 배치 50회, 다른 시드 (47/50)</span></div>
+        <div class="fig"><b>94%</b><span>질량 80~200 g · 마찰 · 인식 노이즈 무작위화 50회</span></div>
+        <div class="fig"><b>100%</b><span>프롬프트만 받은 별도 LLM이 쓴 프로그램, 공칭 30회</span></div>
+      </div>
+      <p class="cap" style="margin-top:12px">배치 무작위화: 캔·트레이 ±4 cm, 트레이 yaw ±15°. 성공 판정은 ground truth(캔이 트레이 위에 10° 이내로 서 있고 손이 닿지 않음)로 한다. 같은 시드로 다시 실행하면 같은 결과가 나온다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band pale">
+  <div class="wrap">
+    <h2>동작 순서</h2>
+    <img src="keyframes.jpg" alt="준비·인식, 접근, 감싸기, 들기, 운반, 접촉, 놓기, 복귀 8개 장면">
+    <div class="steps" style="margin-top:14px">
+      <div class="step"><b>인식</b>머리 카메라로 AprilTag를 검출한다. 캔 오차 3~6 mm, 트레이 5~7 mm, yaw 0.3° 이하.</div>
+      <div class="step"><b>잡기</b>엄지를 먼저 opposition(1.5 rad)으로 세운다. 손바닥이 1.4 cm 누르며 접근한 뒤 손가락 1.1, 엄지 굽힘 0.6 순서로 닫는다.</div>
+      <div class="step"><b>확인</b>촉각으로 엄지 + 2손가락 이상이 닿았는지 본다. 들어 올린 뒤 카메라로 손 안 캔 위치와 축을 잰다.</div>
+      <div class="step"><b>놓기</b>트레이 위에서 접촉 감지 하강을 한다. 관절 엔코더에서 손바닥 지연이 6 mm를 넘으면 멈춘다.</div>
+      <div class="step"><b>풀기</b>누름 → 손가락 풀기 → 손목 쪽으로 빼기 → 엄지 풀기 → 후퇴. 엄지가 캔을 걸어 넘어뜨리지 않도록 한 순서다.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>평가 결과</h2>
+    <div class="bars" id="bars"></div>
+    <p class="cap" style="margin-top:12px">기준 프로그램: <code>programs/pick_can_place_tray.py</code>. 생성 프로그램: 도구와 파일 접근 없이 <code>prompts/cap_system.md</code>와 지시문만 받은 별도 LLM이 작성(<code>programs/generated/</code>). 서버에 API 키가 없어 <code>--backend anthropic</code> 경로는 실행하지 못했다. 무작위화에서 생성 프로그램은 82%로 기준 프로그램(94%)보다 낮다. 실패 9건 중 6건은 가벼운 캔(90~130 g)이 운반·놓기 중 떨어진 경우이고, 3건은 도달 경계에서 잡기를 두 번 실패한 경우다. 생성 프로그램은 detect 호출 횟수가 달라 인식 노이즈 난수열이 다르고 이동 시간도 다르므로, 같은 배치에서도 결과가 갈린다.</p>
+  </div>
+</section>
+
+<section class="band pale">
+  <div class="wrap grid2">
+    <div>
+      <h2>남은 실패: 운반 중 손 안 회전</h2>
+      <video src="../videos/seed1_ep15_fail_tip.mp4" controls muted playsinline preload="metadata"></video>
+      <p class="cap">시드 1 에피소드 15. 손 안에서 캔이 손바닥 법선 축으로 16°에서 27°까지 돌고, 내려놓을 때 넘어진다.</p>
+    </div>
+    <div>
+      <h2>무작위화 성공 예</h2>
+      <video src="../videos/dr_seed2_ep0_success.mp4" controls muted playsinline preload="metadata"></video>
+      <p class="cap">시드 2 에피소드 0. 질량, 마찰, 인식 노이즈를 무작위로 바꾼 조건.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>실패 원인과 한계</h2>
+    <div class="grid3">
+      <div class="card bad"><h3>손 안 회전 후 넘어짐</h3><p>공칭 50회 중 3회가 여기서 실패했다. 손목을 돌려 캔을 다시 세우는 보정은 손목 관절 한계 때문에 대부분 닿지 않는다.</p></div>
+      <div class="card bad"><h3>도달 영역 경계</h3><p>캔이 오른쪽 앞 모서리(x ≈ 0.44, y ≈ −0.26)에 있으면 IK 오차가 2 cm를 넘어 계획 단계에서 중단한다. 실물에서는 아래 지도의 초록 영역 안에 둔다.</p></div>
+      <div class="card bad"><h3>무거운 캔</h3><p>200~350 g에서는 87%(26/30)로 떨어진다. sim 손가락 토크 상한 1.5 Nm는 가정값이므로 실제 Revo2 그립력으로 확인해야 한다.</p></div>
+    </div>
+    <h3 style="margin-top:26px">개발 중 찾은 결함</h3>
+    <p>Revo2 공식 URDF에서 엄지 근위 마디의 메시는 <code>*_visual_link</code> 하나뿐이다. visual 메시를 충돌에서 빼면 엄지가 물체를 통과한다. 이번에 고쳤고, 12/04 트레이 거치 비교(<code>sim2sim_eval/eval_tray_mount.py</code>)에도 같은 누락이 있었다.</p>
+  </div>
+</section>
+
+<section class="band pale">
+  <div class="wrap grid2">
+    <div>
+      <h2>실물 셋업</h2>
+      <ul>
+        <li><b>캔</b>: Ø64 × 120 mm(355 ml 캔), <b>80~200 g</b>. 뚜껑 중앙에 tag16h5 <b>ID0, 40 mm</b>.</li>
+        <li><b>트레이</b>: 254 × 352 × 16 mm. 중심에서 (+85 mm 앞, +125 mm 왼쪽)에 tag16h5 <b>ID1, 50 mm</b>, 인쇄된 태그 위쪽이 로봇에서 먼 쪽.</li>
+        <li><b>책상</b>: 높이 0.70 m, 앞 모서리는 골반에서 0.24 m.</li>
+        <li><b>로봇</b>: 서 있는 loco 모드(속도 0). 상체는 <code>rt/arm_sdk</code>로 제어하고 허리 앞숙임은 0.35 rad 이하.</li>
+      </ul>
+      <h3 style="margin-top:18px">실기 전 확인</h3>
+      <ol>
+        <li>BrainCo SDK 호출과 단위 변환(<code>real_robot.Revo2Adapter</code>, 미구현 표시)</li>
+        <li>손목에 단 Revo2의 장착 방향이 sim과 같은지</li>
+        <li>머리 D435i의 실제 외부 파라미터</li>
+        <li><code>arm_sdk</code> PD 게인과 앞숙임 시 균형</li>
+        <li><code>run_real.py --dry-run</code>으로 카메라, 인식, 계획 출력 확인</li>
+      </ol>
+    </div>
+    <div>
+      <h2>도달 영역</h2>
+      <img src="reach_map.png" alt="캔 잡기와 놓는 지점의 도달 가능 영역, 위쪽이 로봇 전방" style="background:#fff">
+      <p class="cap">초록 = 도달 가능, 주황 원 = 공칭 캔 위치, 빨간 사각 = 공칭 트레이. x 0.30~0.47 m 앞, y −0.40~+0.10 m에서 잡을 수 있다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>재현</h2>
+    <pre>conda activate g1_deploy; cd /workspace/SteadyTray; export MUJOCO_GL=egl
+python cap_pnp/run_cap.py --video demo.mp4                          # 공칭 1회 + 영상
+python cap_pnp/run_cap.py --episodes 50 --seed 1                    # 평가 (시드 고정)
+python cap_pnp/run_cap.py --episodes 50 --seed 2 --dr               # 질량·마찰·노이즈 무작위화
+python cap_pnp/record_episode.py results/final_ref_seed1.json 15 videos/ep15.mp4
+python cap_pnp/run_cap.py --backend anthropic --model &lt;id&gt;        # ANTHROPIC_API_KEY 필요
+python cap_pnp/run_real.py --iface eth0 --dry-run                   # 실기, 모터 명령 없음</pre>
+    <p class="cap">코드 위치: <code>/workspace/SteadyTray/cap_pnp/</code> (커밋 안 함). 상세 문서는 <code>cap_pnp/README.md</code>.</p>
+  </div>
+</section>
+
+<script>
+{
+  const R = [
+    ["기준 · 공칭", "시드 0, 30회", 29, 30],
+    ["기준 · 공칭", "시드 1, 50회", 47, 50],
+    ["기준 · 무작위화 80~200 g", "시드 2, 50회", 47, 50],
+    ["기준 · 무거운 캔 200~350 g", "시드 3, 30회", 26, 30],
+    ["생성 프로그램 · 공칭", "시드 0, 30회", 30, 30],
+    ["생성 프로그램 · 무작위화 80~200 g", "시드 2, 50회", 41, 50]
+  ];
+  document.getElementById("bars").innerHTML = R.map(([a, b, k, n]) => {
+    const p = Math.round(100 * k / n);
+    return `<div class="row"><div class="lab">${a}<small>${b}</small></div><div class="trk"><i style="width:${p}%"></i></div><div class="v">${k}/${n}</div></div>`;
+  }).join("");
+}
+</script>
+</body>
+</html>

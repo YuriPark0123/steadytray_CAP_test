@@ -81,3 +81,10 @@ datasets
 # Allow exported and model folder
 !**/exported/*
 !**/model/*
+# generated MuJoCo scenes (contain absolute mesh paths; rebuilt by the scripts)
+deploy/deploy_mujoco/g1_xml/_variant_*.xml
+deploy/deploy_mujoco/g1_xml/_slosh_*.xml
+cap_pnp/assets/scene*.xml
+cap_pnp/assets/.*.png
+# large sim videos are archived on Hugging Face (yrpark/steadytray-sim2sim-eval)
+sim2sim_eval/**/*.mp4

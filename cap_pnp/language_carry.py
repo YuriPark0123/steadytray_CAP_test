@@ -1,5 +1,4 @@
 """Code-as-Policies: validate a small Python call language, then dispatch without exec."""
-import ast
 import hashlib
 import json
 import os
@@ -11,6 +10,7 @@ import time
 import numpy as np
 
 import astra_llm
+import policy_orchestrator as orchestrator
 from api import TaskFailure
 from cap import extract_code
 
@@ -23,16 +23,8 @@ SPOTS = {"center": (0., 0.), "left": (0.03, 0.03), "right": (0.03, -0.03)}
 
 def parse_program(code):
     """Reject the whole program before moving if any step is invalid."""
-    calls = []
-    for stmt in ast.parse(code).body:
-        if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
-            raise ValueError("only standalone calls are allowed")
-        call = stmt.value
-        if not isinstance(call.func, ast.Name) or call.keywords or any(
-                not isinstance(a, ast.Constant) for a in call.args):
-            raise ValueError("use named functions and positional literals only")
-        name = call.func.id
-        args = [a.value for a in call.args]
+    calls = orchestrator.calls(code)
+    for name, args in calls:
         if name == "place_can":
             if len(args) != 1 or args[0] not in SPOTS:
                 raise ValueError("expected a known placement")
@@ -42,7 +34,6 @@ def parse_program(code):
                 raise ValueError(f"{name} expects a number in [{lo}, {hi}]")
         elif name not in (*PREFIX, "stop") or args:
             raise ValueError(f"unsupported instruction or call: {name}")
-        calls.append((name, args))
     names = [name for name, _ in calls]
     route = names[len(PREFIX):-1]
     if names[:len(PREFIX)] != PREFIX or names[-1] != "stop" or len(route) > 8 or any(
@@ -54,13 +45,13 @@ def parse_program(code):
 def generate(instruction, model, save_dir, backend="astra"):
     if not instruction.strip() or len(instruction) > 1000:
         raise ValueError("supply an instruction of 1 to 1000 characters")
-    system = (HERE / "prompts/local_carry.md").read_text()
     start = time.monotonic()
     if backend == "astra":
         model = model or astra_llm.DEFAULT_ASTRA
-        result = astra_llm.generate(system, instruction, model)
+        result = astra_llm.generate(orchestrator.context(), instruction, model)
         prompt = result.pop("prompt")
     elif backend == "local":
+        system = (HERE / "prompts/local_carry.md").read_text()
         request = dict(model=model or DEFAULT_MODEL, system=system, instruction=instruction)
         python = os.environ.get("CAP_LLM_PYTHON", sys.executable)
         proc = subprocess.run([python, str(HERE / "local_llm.py")], input=json.dumps(request),
@@ -80,7 +71,10 @@ def generate(instruction, model, save_dir, backend="astra"):
                 code=code, code_hash=hashlib.sha256(code.encode()).hexdigest())
     if code.strip() == "reject()":
         raise ValueError("the model declined this request as outside the supported tray task")
-    parse_program(code)
+    if backend == "astra":
+        meta["orchestration"] = orchestrator.compile_plan(code)
+    else:
+        parse_program(code)
     save_dir.mkdir(exist_ok=True, parents=True)
     path = save_dir / f"carry_{prompt_hash[:12]}_{meta['code_hash'][:12]}.py"
     path.write_text(code)

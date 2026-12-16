@@ -19,12 +19,23 @@ python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/s
 - 지시문을 생략하면 `--backend file`로 저장된 코드를 재생한다. 외부 모델을 쓰려면 `ANTHROPIC_API_KEY`와 `CAP_MODEL`을 설정하고 `--backend anthropic --instruction "…"`을 쓴다. 외부 API에 프롬프트와 지시문을 전송하며 생성물은 `cap_pnp/programs/generated/`에 기록된다. AST 검사는 완전한 실행 격리를 제공하지 않는다.
 - `--seed N`으로 한 조건을 재현한다. 시작 위치는 뒤로 0~4 cm, 좌우 ±2 cm, 쟁반은 앞뒤 ±5 mm, 좌우 ±2 cm, yaw ±3°, 책상은 725~735 mm다. 캔 반지름은 30~34 mm, 높이는 110~130 mm, 질량은 120~200 g이다. 캔과 쟁반 치수는 주어진 값이다.
 - `--policy 경로`로 다른 TorchScript 정책을 시험한다. 기본 `--elbow-bias 0.14`는 기존 정책에서 하중에 따른 팔 처짐을 보정한다. 새 정책에서는 `--elbow-bias 0`도 비교한다.
-- `success`는 프로그램 정상 종료, 들기 2 cm 이상, 운반 중 골반 최대 변위 20 cm 초과 및 50 Hz 안정성 검사를 요구한다. 양 기둥 접촉 유지, 골반 높이 55 cm 초과, 쟁반 기울기 25° 미만, 캔 기울기 30° 미만, 캔 중심이 평평한 면 안쪽이고 바닥 높이 오차가 15 mm 미만인지 확인한다. 명령 경로를 정밀 추종했는지는 따로 평가해야 한다. 정상 통과 시 종료 코드 0이다.
+- 운반 목표(`carried`)의 `success`는 프로그램 정상 종료, 들기 2 cm 이상, 운반 중 골반 최대 변위 20 cm 초과 및 50 Hz 안정성 검사를 요구한다. 양 기둥 접촉 유지, 골반 높이 55 cm 초과, 쟁반 기울기 25° 미만, 캔 기울기 30° 미만, 캔 중심이 평평한 면 안쪽이고 바닥 높이 오차가 15 mm 미만인지 확인한다. 명령 경로를 정밀 추종했는지는 따로 평가해야 한다. 정상 통과 시 종료 코드 0이다.
 - `tray_vision`은 검출된 쟁반 포즈와 시뮬레이터 기준값의 최대 절대 오차다. `desk_contacts`는 50 Hz에서 관찰한 로봇과 책상의 접촉 링크다. `timeline`은 정책 전환부터 2 Hz로 저장하고 `carry`는 들어 올린 뒤 보행 구간만 집계한다.
 
-### 한국어 지시로 운반 프로그램 생성하기
+### 한국어·영어 지시로 CaP와 SteadyTray 선택하기
 
-`--instruction`을 주면 기본적으로 `gpt-6.3-astra`가 프로그램을 생성한다. [Codex App Server v2](https://developers.openai.com/codex/app-server/)와 현재 Codex의 ChatGPT 로그인을 사용하므로 네트워크 연결이 필요하고 계정 사용량에 반영된다. 운반 프롬프트와 사용자가 입력한 지시문을 전송한다. 별도 API 키나 인증 파일을 코드에 넣지 않는다. 임시 디렉터리에서 읽기 전용 세션으로 실행하고 계정 유형과 모델 목록을 확인한다. 실패하면 다른 모델로 자동 전환하지 않는다.
+RoboBRIDGE-X의 정책 설명과 실행 조건 검사 방식을 이 장면에 적용했다. 별도 서버나 RoboBRIDGE-X 설치는 필요 없다. [정책 목록](policy_catalog.json)에 두 정책의 역할, 관측, 명령과 실행 전후 상태를 정의한다. [오케스트레이터 지침](prompts/orchestrator.md)과 이 목록을 Astra에 함께 전달한다.
+
+| 정책 | 담당 작업 | 완료 조건 |
+| --- | --- | --- |
+| `cap` | 캔 집기와 보정, 놓기, 정렬, `grasp_handles()` | 골반 지지를 유지하고 양쪽 손잡이에 각각 2개 이상 링크가 3회 연속 접촉 |
+| `steadytray` | `lift_tray()`, 후진, 회전, 전진, 정지 | 들어 올리는 순간부터 SteadyTray를 실행한다. 운반 중 캔, 손잡이 접촉, 균형을 50 Hz로 검사한다. |
+
+1. 모델은 목표와 `use_policy(...)`가 포함된 실행 계획을 생성한다. [실행기](policy_orchestrator.py)는 움직이기 전에 모든 명령의 소속 정책, 순서, 인수와 최종 상태를 검사한다. 놓기(`placed`)나 손잡이 잡기(`handles`)에서 끝나는 지시는 CaP만으로 완료한다. 들기(`lifted`)나 운반(`carried`)에는 정책 전환이 필요하다.
+2. 전환 직전에 MuJoCo를 일시 정지한다. 양손 접촉 수와 파지 확인 여부, 캔 위치 판정, 캔과 쟁반 기울기, 책상 접촉 여부, 골반 지지 여부, 현재 제어기, 남은 명령과 원문을 모델에 보낸다. 기존 계획에서 선택한 다음 정책 이름은 전달하지 않는다. 모델이 고른 정책이 계획과 일치하고, 응답 뒤 재검사까지 통과해야 골반 고정을 해제하고 든다. 거절, 호출 실패, 조건 미달 시 중단한다.
+3. 이동 경로를 생략하면 책상에서 약 0.9 m 물러나 정지한다. 위치와 경로를 명시하려면 아래 예제를 참고한다. `program.orchestration.stages`에 초기 계획, `decisions`에 전환 시점 관측과 모델 응답, `trace`에 `select_policy`, `grasp_handles`, `policy_handoff`, `lift_tray`, `policy_complete`가 기록된다.
+
+`--instruction`을 주면 기본적으로 `gpt-6.3-astra`가 프로그램을 생성한다. [Codex App Server v2](https://developers.openai.com/codex/app-server/)와 현재 Codex의 ChatGPT 로그인을 사용하므로 네트워크 연결이 필요하고 계정 사용량에 반영된다. 프롬프트와 지시문, 전환 시 위에 나열한 관측 요약과 남은 명령을 전송한다. 영상은 전송하지 않는다. 별도 API 키나 인증 파일을 코드에 넣지 않는다. 임시 디렉터리에서 읽기 전용 세션으로 실행하고 계정 유형과 모델 목록을 확인한다. 실패하면 다른 모델로 자동 전환하지 않는다.
 
 `codex login status`로 인증을 확인한다. PATH에 있는 클라이언트에서 모델이 보이지 않으면 `CAP_CODEX_BIN`에 최신 Codex 실행 파일을 지정한다. 시험 환경은 VS Code에 포함된 Codex 0.178.0-alpha.5다. `--model`로 계정에 표시되는 다른 Astra 모델을 선택할 수 있다.
 
@@ -34,19 +45,21 @@ python cap_pnp/sweep_chain.py --episodes 12 --seed 0 --workers 4 --out results/s
 export MUJOCO_GL=egl
 # 필요시 export CAP_CODEX_BIN=/path/to/codex
 # 오프라인 모델은 CAP_LLM_PYTHON에 별도 Python 실행 파일을 지정할 수 있다.
-python cap_pnp/run_chain.py --instruction '캔을 쟁반에 올리고 오른쪽으로 돌아서 2m 걸어가' --out results/right.json
+python cap_pnp/run_chain.py --instruction '캔을 잡아서, 트레이에 올려놓고, 트레이 손잡이를 잡아서 들어올리고, 캔을 넘어뜨리지 않고 이동해라.' --out results/transport.json
+python cap_pnp/run_chain.py --instruction 'Place the can on the tray and stop there.' --out results/placed.json
 python cap_pnp/run_chain.py --instruction '캔을 쟁반 오른쪽에 올려놓고 쟁반을 들어 좌회전 135도 한 다음 1.2미터 걸어가.' --generate-only --out results/preview.json
 PLAN=$(python -c 'import json; print(json.load(open("results/preview.json"))["program"]["saved"])')
 python cap_pnp/run_chain.py --backend plan --program "$PLAN" --out results/replay.json
 python cap_pnp/test_language.py
+python cap_pnp/test_policy_orchestrator.py
 python cap_pnp/test_grasp_monitor.py
 python cap_pnp/test_grasp_feedback.py
 ```
 
-- 캔 집기, 놓기, 정렬, 양손 들기, 책상에서 후진하는 순서는 고정이다. 모델은 쟁반 위 위치(중앙 또는 앞 3 cm, 좌우 3 cm), 그 이후 회전과 전진 순서 및 인수를 정한다. 각도를 생략한 좌우 회전은 90°로 요청한다. 회전 10~180°, 전진 0.25~5 m, 최대 8회 후 정지한다. 전방에 책상이 있어 경로에 따라 실패할 수 있다.
+- 운반 시 모델은 쟁반 위 위치(중앙 또는 앞 3 cm, 좌우 3 cm), 그 이후 회전과 전진 순서 및 인수를 정한다. 각도를 생략한 좌우 회전은 90°로 요청한다. 회전 10~180°, 전진 0.25~5 m, 최대 8회 후 정지한다. 전방에 책상이 있어 경로에 따라 실패할 수 있다.
 - `astra`, `local`, `plan`은 전체 코드를 파싱한 뒤 등록된 함수에 리터럴 인수만 전달한다. 모델 코드를 Python으로 직접 실행하지 않는다. 생성 실패 시 기본 프로그램으로 대체하지 않는다. 문법 검사를 통과해도 사용자 의도를 오해할 수 있다. `--generate-only`로 먼저 확인할 수 있다.
 - JSON의 `program`에 원문, 모델, 클라이언트 버전 또는 모델 리비전, 코드, 해시와 생성 시간을 기록한다. 생성 코드는 결과 파일 옆 `generated/`에 저장한다. `trace`에 캔 위치, 회전 구간의 상대각, 전진 시작 방향에 투영한 골반 변위와 마지막 전진 후 정지 거리(`stopped_distance`)를 기록한다. 배치 오차 2 cm, 회전 구간 오차 10°, 전진 오차 15 cm 초과나 로봇과 책상의 접촉 시 실패한다. 10 Hz로 시뮬레이터 골반 자세를 읽어 보정한다. 정지 중에도 자세가 변하고 횡방향 오차는 따로 제한하지 않는다.
-- 시뮬레이션 전용이며 언어 모델은 시작할 때 한 번 호출한다. 관절 제어와 동작 중 피드백 처리는 기존 IK와 SteadyTray 정책이 맡는다.
+- 시뮬레이션 전용이다. Astra는 초기 계획에 한 번, 정책 전환 시 한 번 더 호출한다. `--generate-only`는 초기 계획까지만 생성한다. `--backend plan`은 모델 호출 없이 저장된 선택을 재생하고 전환 조건은 그대로 검사한다. 이전 형식도 읽을 수 있다. `--backend local`은 기존 고정 순서 운반 프로그램을 생성한다. 관절 제어와 동작 중 피드백 처리는 기존 IK와 SteadyTray 정책이 맡는다.
 
 ### Revo2 파지 확인
 

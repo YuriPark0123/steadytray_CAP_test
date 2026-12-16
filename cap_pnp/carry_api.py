@@ -2,7 +2,9 @@
 
     pick_can()        grasp, adjust or retry, then verify the lift
     align_to_tray()   walk (stock locomotion) until the tray is centred in front of the robot at carry distance
-    grasp_tray()      both hands to the handles, close, hand over to SteadyTray and lift
+    grasp_handles()   CaP acquires both handles while the tray stays down
+    lift_tray()       check grip, start SteadyTray and blend into the carry pose
+    grasp_tray()      legacy wrapper for grasp_handles() and lift_tray()
     carry_walk(...)   velocity command to the policy while it balances the tray
 """
 from dataclasses import replace
@@ -255,19 +257,24 @@ class CarryAPI(RobotAPI):
     def grasp_tray(self):
         """Grasp both tray handles and lift the tray. The robot must stand lined up (align_to_tray()).
         From here on the SteadyTray policy balances the robot; use carry_walk() to move."""
+        self.grasp_handles()
+        return self.lift_tray()
+
+    def grasp_handles(self):
+        """CaP ends with both hands closed. Keep the pelvis supported and the tray down."""
         r = self.robot
-        if r.mode != "cap":
-            self.fail("grasp_tray: already carrying")
+        if r.mode != "cap" or getattr(self, "_handle_grip", None) is not None:
+            self.fail("grasp_handles: not ready for a new grasp")
         self._tray_seen = self._tray_miss = 0
         self._tray_last = None
         vis = self.vision_servo
         if self.holding:
-            self.fail("grasp_tray: release the can first")
+            self.fail("grasp_handles: release the can first")
         # Keep the base held until the fingers close around both posts.
         r.caption = "hands to the handles"
         top, yaw = self._tray_pose()
         if np.linalg.norm(top[:2] - [K.CARRY_TRAY_X, 0]) > 0.025 or abs(np.degrees(yaw)) > 5:
-            self.fail("grasp_tray: call align_to_tray() first")
+            self.fail("grasp_handles: call align_to_tray() first")
         lift, _ = self._approach_path(top, yaw)
         r.hand_des[:] = r.hand_des_l[:] = K.HANDLE_PRE
         r.move_joints(lift[0], 2.0)
@@ -294,7 +301,36 @@ class CarryAPI(RobotAPI):
         r.set_hands(K.HANDLE_CLOSE, 1.0, which=[0, 1]); r.step(0.1)
         r.set_hands(K.HANDLE_CLOSE, 1.3, which=[2, 3, 4, 5])
         contacts = self._check_handles()
-        # No base motion while inserting fingers. Release only after both hands close.
+        self._handle_grip = dict(contacts=contacts, wrist_error_mm=round(err * 1000, 2))
+        self._log("grasp_handles", dict(vision=vis, seen=self._tray_seen, missed=self._tray_miss),
+                  self._handle_grip.copy())
+        return True
+
+    def handoff_observation(self):
+        """Live guard at the boundary. Never trust a planned or cached contact alone."""
+        r = self.robot
+        state = r.state()
+        return dict(handles_verified=getattr(self, "_handle_grip", None) is not None,
+                    post_contacts=state["post_contacts"], can_on_tray=state["can_on_tray"],
+                    tray_tilt_deg=state["tray_tilt"], can_tilt_deg=state["obj_tilt"],
+                    desk_clear=not r.desk_contacts, controller=r.mode,
+                    base_supported=bool(r.d.eq_active[r.weld]))
+
+    def check_handoff(self):
+        obs = self.handoff_observation()
+        if not (obs["controller"] == "cap" and obs["base_supported"] and obs["handles_verified"]
+                and min(obs["post_contacts"]) >= 2 and obs["can_on_tray"] and obs["desk_clear"]
+                and obs["tray_tilt_deg"] < 25 and obs["can_tilt_deg"] < 30):
+            self.fail(f"cannot hand off tray: {obs}")
+        return obs
+
+    def lift_tray(self):
+        """Start the frozen SteadyTray controller only after a verified bilateral grasp."""
+        r = self.robot
+        obs = self.check_handoff()
+        grip = self._handle_grip
+        self._handle_grip = None
+        self._log("policy_handoff", dict(source="cap", target="steadytray"), obs)
         r.start_policy()
         r.cmd[0] = K.LIFT_VX
         # Lift: arm targets blend from the scripted pose to the policy's carry pose
@@ -306,12 +342,15 @@ class CarryAPI(RobotAPI):
         r.cmd[:] = 0
         r.step(1.0)
         s = r.state()
-        self._log("grasp_tray", dict(vision=vis, seen=self._tray_seen, missed=self._tray_miss),
-                  dict(contacts=contacts, wrist_error_mm=round(err * 1000, 2), lifted_cm=round((s["tray_z"] - z0) * 100, 1), tray_tilt=s["tray_tilt"]))
+        lift = dict(lifted_cm=round((s["tray_z"] - z0) * 100, 1), tray_tilt=s["tray_tilt"])
+        self._log("lift_tray", "steadytray", lift)
+        # Preserve the combined event for existing sweep reports.
+        self._log("grasp_tray", dict(vision=self.vision_servo, seen=self._tray_seen, missed=self._tray_miss),
+                  dict(**grip, **lift))
         if s["tray_z"] - z0 < 0.02 or min(s["post_contacts"]) == 0:
             self.fail("the tray was not lifted")
-        if not s["can_on_tray"] or not all(row.can_on_tray for row in r.log):
-            self.fail("can lost during lift")
+        if not s["can_on_tray"] or not all(row.stable() for row in r.log):
+            self.fail("lost balance, grip or can during lift")
         self.walk_start = len(r.log)
         return True
 

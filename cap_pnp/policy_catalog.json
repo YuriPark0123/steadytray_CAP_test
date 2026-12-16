@@ -1,0 +1,26 @@
+{
+  "cap": {
+    "name": "Code as Policies (CaP)",
+    "description": "Vision-guided G1 tabletop manipulation with Revo2 hands. Generates and executes calls to grasp a can, place it upright, align and secure both tray handles while the base stays supported. Cannot lift or walk with a loaded tray.",
+    "observations": ["RGB-D AprilTags", "finger positions", "touch", "handle contacts"],
+    "commands": {
+      "pick_can":      {"from": "table", "to": "holding_can", "args": "none"},
+      "place_can":     {"from": "holding_can", "to": "placed", "args": "spot"},
+      "align_to_tray": {"from": "placed", "to": "aligned", "args": "none"},
+      "grasp_handles": {"from": "aligned", "to": "handles", "args": "none"}
+    }
+  },
+  "steadytray": {
+    "name": "SteadyTray",
+    "description": "Frozen 50 Hz whole-body balancing controller with a lift transition. Requires an upright can on the tray and a verified two-hand grip. Raises the tray, clears the desk and carries it while stabilizing the can. Cannot pick up a can or acquire the handles.",
+    "observations": ["proprioception", "can pose in camera frame", "tray tilt", "handle contacts"],
+    "commands": {
+      "lift_tray":    {"from": "handles", "to": "lifted", "args": "none"},
+      "back_away":    {"from": "lifted", "to": "clear", "args": "none"},
+      "turn_left":    {"from": "clear", "to": "clear", "args": "degrees"},
+      "turn_right":   {"from": "clear", "to": "clear", "args": "degrees"},
+      "walk_forward": {"from": "clear", "to": "clear", "args": "meters"},
+      "stop":         {"from": "clear", "to": "carried", "args": "none"}
+    }
+  }
+}

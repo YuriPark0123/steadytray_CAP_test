@@ -18,6 +18,7 @@ import carry_scene
 import task_config as C
 import cap
 import language_carry
+import policy_orchestrator as orchestrator
 from carry_robot import G1CarrySim
 from carry_api import CarryAPI
 
@@ -43,7 +44,7 @@ def layout(args):
                 obj=C.OBJECT.copy())
 
 
-def summarize(sim, api, ok, err):
+def summarize(sim, api, ok, err, goal="carried"):
     final = sim.state()
     walk = sim.log[getattr(api, "walk_start", len(sim.log)):]
     metrics = None
@@ -63,7 +64,13 @@ def summarize(sim, api, ok, err):
     # Independent of program termination. A no-op or an empty-handed walk cannot pass.
     success = bool(ok and walk and dist > 0.20 and final["can_on_tray"] and min(final["post_contacts"])
                    and all(r.stable() for r in walk))
-    return dict(success=success, program_ok=ok, error=err, sim_time=round(float(sim.d.time), 2),
+    if goal in ("placed", "handles", "lifted"):
+        success = bool(ok and final["can_on_tray"] and not sim.desk_contacts)
+        if goal == "handles":
+            success = success and sim.mode == "cap" and min(final["post_contacts"]) >= 2
+        elif goal == "lifted":
+            success = success and sim.mode == "policy" and hasattr(api, "walk_start") and min(final["post_contacts"]) > 0
+    return dict(success=success, goal=goal, program_ok=ok, error=err, sim_time=round(float(sim.d.time), 2),
                 final=final, carry=metrics, tray_vision=vision, desk_contacts=sorted(sim.desk_contacts),
                 timeline=[r._asdict() for r in sim.log[::25]], trace=api.trace)
 
@@ -74,7 +81,7 @@ def main():
     ap.add_argument("--backend", choices=["file", "anthropic", "astra", "local", "plan"],
                     help="default: astra via Codex for --instruction, otherwise file")
     ap.add_argument("--model")
-    ap.add_argument("--instruction", help="generate a fresh program from natural language")
+    ap.add_argument("--instruction", help="Astra selects policies from policy_catalog.json by default")
     ap.add_argument("--generate-only", action="store_true", help="print and save the program without moving")
     ap.add_argument("--policy", help="JIT policy (default: carry_config.POLICY)")
     ap.add_argument("--elbow-bias", type=float, default=K.ELBOW_BIAS, help="flexion correction in radians")
@@ -101,8 +108,12 @@ def main():
                 args.out.parent / "generated", backend)
         elif backend == "plan":
             code = Path(args.program).read_text()
-            language_carry.parse_program(code)
             meta = dict(backend="plan", source=args.program, code=code)
+            calls = orchestrator.calls(code)
+            if calls and calls[0][0] == "goal":
+                meta["orchestration"] = orchestrator.compile_plan(code)
+            else:
+                language_carry.parse_program(code)
         else:
             code, meta = cap.generate(args.instruction or INSTRUCTION, backend, args.model,
                                       args.program or str(HERE / "programs/pick_place_carry.py"),
@@ -130,9 +141,14 @@ def main():
             api.vision_servo = not args.gt_servo
             t0 = time.monotonic()
             sim.step(0.5)
-            ok, err = execute(code, api)
-            res = summarize(sim, api, ok, err)
-            res.update(noslip_iterations=sim.noslip, elbow_bias=sim.elbow_bias, layout=scene, program=meta, policy=args.policy or K.POLICY, vision_servo=api.vision_servo,
+            if "orchestration" in meta:
+                ok, err = orchestrator.execute(api, language_carry.CarrySkills(api), meta)
+            else:
+                ok, err = execute(code, api)
+            res = summarize(sim, api, ok, err, meta.get("orchestration", {}).get("goal", "carried"))
+            res.update(noslip_iterations=sim.noslip, elbow_bias=sim.elbow_bias, layout=scene, program=meta,
+                       policy=(args.policy or K.POLICY) if sim.mode == "policy" else None,
+                       vision_servo=api.vision_servo,
                        wall=round(time.monotonic() - t0, 1))
         finally:
             sim.close()
@@ -140,7 +156,8 @@ def main():
     args.out.write_text(json.dumps(res, indent=1, default=str, ensure_ascii=False) + "\n")
     print(json.dumps({k: v for k, v in res.items() if k not in ("trace", "timeline")}, indent=1))
     for t in api.trace:
-        if t["fn"] in ("align_to_tray", "grasp_tray", "carry_walk", "turn_left", "turn_right",
+        if t["fn"] in ("select_policy", "policy_complete", "policy_handoff", "orchestration_failed",
+                       "grasp_handles", "lift_tray", "align_to_tray", "grasp_tray", "carry_walk", "turn_left", "turn_right",
                        "walk_forward", "stopped_distance", "place_can", "grasp_support",
                        "adjust_grasp", "retry_grasp", "verify_lift", "handle_support", "adjust_handle", "fail"):
             print(t["fn"], t["args"], t["out"])

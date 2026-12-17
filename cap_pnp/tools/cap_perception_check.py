@@ -26,7 +26,7 @@ import mujoco  # noqa: E402
 import cv2  # noqa: E402
 from timing_stats import FrameTiming, Timings  # noqa: E402
 import task_config as C  # noqa: E402
-from perception import CameraFrame, TagDetector, object_from_tag, tray_from_tag, measure_object, cloud  # noqa: E402
+from perception import CameraFrame, TagDetector, object_from_tag, tray_from_tag, measure_object, pitch_correction, apply_pitch  # noqa: E402
 
 
 def detect_iface():
@@ -38,27 +38,11 @@ def detect_iface():
 
 
 def support_tilt(frame, tag, height):
-    """Estimate tilt in the ring around a resting can, independently of the marker normal.
-    A sloping desk, bad joint pose or mount calibration can all cause non-zero tilt.
-    """
-    points = cloud(frame)
-    if points is None:
+    from perception import support_normal
+    normal = support_normal(frame, tag, height)
+    if normal is None:
         return None
-    delta = points - tag.pos
-    radius = np.linalg.norm(delta[:, :2], axis=1)
-    patch = delta[(radius > .07) & (radius < .14) & (np.abs(delta[:, 2] + height) < .012)]
-    if len(patch) < 100:
-        return None
-    for _ in range(2):
-        centred = patch - patch.mean(axis=0)
-        _, spread, basis = np.linalg.svd(centred, full_matrices=False)
-        if spread[1] < .02 * np.sqrt(len(patch)):
-            return None
-        normal = basis[-1]
-        patch = patch[np.abs(centred @ normal) < .005]
-        if len(patch) < 100:
-            return None
-    return float(np.degrees(np.arccos(np.clip(abs(normal[2]), 0., 1.))))
+    return float(np.degrees(np.arccos(np.clip(normal[2], 0., 1.))))
 
 
 def pose_summary(positions, reference=None):
@@ -78,6 +62,7 @@ def pose_summary(positions, reference=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--net", default=None)
+    ap.add_argument("--level-desk", action="store_true", help="independently level desk and 120 mm can")
     ap.add_argument("--no-dds", action="store_true")
     ap.add_argument("--n", type=int, default=0, help="number of frames (0 = until Ctrl-C)")
     ap.add_argument("--save", default=None, help="save the last annotated frame here")
@@ -94,6 +79,7 @@ def main():
     can_seen = 0
     positions = {"can": [], "tray": []}
     tilts = []
+    angles, pitch = [], None
     misses = worst_gap = can_sized = tray_measured = unknown_clock = 0
 
     from robot import G1Revo2Sim
@@ -154,8 +140,7 @@ def main():
             frames = pipe.wait_for_frames(5000)
             if timing is not None:
                 stamp = FrameTiming.from_rgbd(frames, rs)
-                unknown_clock += int(stamp.age_at_receive is None)
-                timing.record("wait_for_frames", loop_start)
+                wait_ms = (time.monotonic() - loop_start) * 1000
             fs = align.process(frames)
             rgb = np.asanyarray(fs.get_color_frame().get_data()).copy()
             depth = np.asanyarray(fs.get_depth_frame().get_data()).astype(np.float32) * dscale
@@ -163,6 +148,24 @@ def main():
             mujoco.mj_camlight(m, d)
             pos, R = d.cam_xpos[cam].copy(), d.cam_xmat[cam].reshape(3, 3).copy()
             frame = CameraFrame(rgb=rgb, K=K, cam_pos=pos, cam_R=R, depth=depth)
+            if args.level_desk:
+                if pitch is None:
+                    tag = det.detect(frame).get(C.TAG_OBJECT_ID)
+                    angle = None if tag is None else pitch_correction(frame, tag, .120)
+                    if angle is None or not abs(angle) <= np.deg2rad(2):
+                        sys.exit("check desk level, can visibility and mount")
+                    angles.append(angle)
+                    if len(angles) < 3:
+                        continue
+                    if np.ptp(angles) > np.deg2rad(.25):
+                        sys.exit("unstable camera pitch estimate")
+                    pitch = float(np.median(angles))
+                    print(f"pitch correction {np.degrees(pitch):+.3f} deg")
+                frame = apply_pitch(frame, pitch)
+                R = frame.cam_R
+            if timing is not None:
+                unknown_clock += int(stamp.age_at_receive is None)
+                timing.samples["wait_for_frames"].append(wait_ms)
             start = time.monotonic()
             obs = det.detect(frame)
             if timing is not None:
@@ -229,7 +232,8 @@ def main():
     finally:
         pipe.stop()
         if timing is not None:
-            report = dict(frames=k, can_seen=can_seen, tray_seen=len(positions["tray"]),
+            report = dict(frames=k, pitch_correction_deg=None if pitch is None else float(np.degrees(pitch)),
+                          can_seen=can_seen, tray_seen=len(positions["tray"]),
                           can_sized=can_sized, tray_measured=tray_measured, max_can_miss_frames=worst_gap,
                           unknown_clock_frames=unknown_clock, measured_joints=not args.no_dds,
                           support_tilt_samples=len(tilts),

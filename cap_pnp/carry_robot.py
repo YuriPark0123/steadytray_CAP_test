@@ -54,8 +54,8 @@ def load_policy(path=None):
 
 
 class G1CarrySim(G1Revo2Sim):
-    def __init__(self, xml, stand=None, record=False, policy_path=None):
-        super().__init__(xml, stand=stand, record=record)
+    def __init__(self, xml, stand=None, record=False, policy_path=None, render_camera=True):
+        super().__init__(xml, stand=stand, record=record, render_camera=render_camera)
         m = self.m
         self.names = [m.joint(j).name for j in self.robot_j]
         self.act_hand_l = np.array([m.actuator(f"rv2l_{f}").id for f in FINGERS])
@@ -358,7 +358,8 @@ class G1CarrySim(G1Revo2Sim):
                 self._writer.close()
             if self.record:
                 self._r_ext.close()
-            self._r_cam.close()
+            if self._r_cam is not None:
+                self._r_cam.close()
 
     def _grab(self):
         if self._writer is not None or self.states_path:

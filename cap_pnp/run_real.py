@@ -7,7 +7,9 @@
 
 The trace (every API call with its result) is written to results/real_<time>.json.
 """
-import os, sys, json, time, argparse
+import os, sys, json, time
+import argparse
+from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cap
@@ -40,7 +42,8 @@ class TimingAPI(RobotAPI):
 
 
 class MonitoredAPI(TimingAPI):
-    """Optional diagnostic. The existing tactile decision remains authoritative."""
+    """Log the position monitor and require measured support in guarded_pick."""
+    check_position = True
 
     def set_hand(self, posture, duration=0.7):
         from grasp_monitor import GraspMonitor
@@ -56,32 +59,89 @@ class MonitoredAPI(TimingAPI):
             r.grasp_monitor = None
 
 
+def plan_field(backend, instruction, model, path):
+    """Parse a restricted plan before any hardware is opened. Never exec model text."""
+    from language_carry import generate
+    from policy_orchestrator import compile_plan
+    if backend == "astra":
+        code, meta = generate(instruction, model, Path(HERE)/"programs/generated", backend)
+    else:
+        code = Path(path).read_text()
+        meta = dict(backend="plan", source=str(path), code=code)
+    meta["orchestration"] = compile_plan(code)
+    return meta
+
+
+def field_program(meta):
+    # This entry point uses the small, flat tray. It chooses a reachable inner
+    # place spot. Precise regional placement belongs to the post-tray program.
+    plan = meta["orchestration"]
+    if plan["goal"] != "placed" or plan["stages"][0]["commands"][-1]["args"] != ["center"]:
+        raise ValueError("flat tray supports pick and place only (center). No partial plan will run.")
+    path = Path(HERE)/"programs/pick_can_place_tray.py"
+    code = path.read_text()
+    cap.check_program(code)
+    return code
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--iface", required=True, help="network interface connected to the robot (e.g. eth0)")
+    ap.add_argument("--iface", help="network interface connected to the robot (e.g. eth0)")
     ap.add_argument("--program", default=os.path.join(HERE, "programs", "pick_can_place_tray.py"))
-    ap.add_argument("--backend", default="file", choices=["file", "anthropic"])
+    ap.add_argument("--backend", default="file", choices=["file", "anthropic", "astra", "plan"])
     ap.add_argument("--model", default=None, help="model id for --backend anthropic (or $CAP_MODEL)")
     ap.add_argument("--instruction", default="Pick up the can from the desk with a side grasp and put it upright on the tray.")
+    ap.add_argument("--plan-only", action="store_true", help="compile an Astra plan or replay without opening hardware")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--timing", action="store_true",
                     help="record wall-clock sensor and control timings without additional I/O")
+    ap.add_argument("--allow-walk", action="store_true", help="permit stock locomotion after workcell checks")
+    ap.add_argument("--search-walk", action="store_true", help="allow landmark-guided search with --allow-walk")
+    ap.add_argument("--level-desk", action="store_true", help="estimate small camera pitch bias on a known horizontal desk with a 120 mm can")
+    ap.add_argument("--touch-threshold", type=int, help="calibrated raw Revo2 contact threshold")
     ap.add_argument("--monitor-grasp", action="store_true",
                     help="log extra Revo2 position reads during closure (adds serial latency)")
     args = ap.parse_args()
 
+    if args.search_walk and not args.allow_walk:
+        ap.error("--search-walk needs --allow-walk")
+    if args.touch_threshold is not None and args.touch_threshold <= 0:
+        ap.error("--touch-threshold must be positive")
     started = time.monotonic()
-    code, meta = cap.generate(args.instruction, args.backend, args.model, args.program,
-                              save_dir=os.path.join(HERE, "programs", "generated"))
+    if not args.plan_only and not args.iface:
+        ap.error("--iface required for the camera or robot")
+    if args.backend in ("plan", "astra"):
+        meta = plan_field(args.backend, args.instruction, args.model, args.program)
+        if args.plan_only:
+            print(json.dumps(meta["orchestration"], indent=2))
+            sys.exit(0)
+        try:
+            code = field_program(meta)
+        except ValueError as exc:
+            ap.error(str(exc))
+    else:
+        code, meta = cap.generate(args.instruction, args.backend, args.model, args.program,
+                                  save_dir=os.path.join(HERE, "programs", "generated"))
+        if args.plan_only:
+            print(code)
+            sys.exit(0)
     if args.timing:
         meta["program_prepare_ms"] = round((time.monotonic()-started)*1000, 3)
     print("program:", meta); print(code)
     robot = G1Revo2Real(args.iface, dry_run=args.dry_run, timing=args.timing)
+    robot.allow_walk = args.allow_walk
+    if args.touch_threshold is not None:
+        robot.hand.TOUCH_THRESHOLD = args.touch_threshold
     api = MonitoredAPI(robot) if args.monitor_grasp else TimingAPI(robot)
+    api.search_walk = args.search_walk
+    api.level_desk = args.level_desk
     try:
         # Start the RGB-D pipeline and warm the detector before taking the arm.
         # The warm-up observation is never used for planning.
-        api._observe()
+        if args.level_desk:
+            robot.camera_frame()
+        else:
+            api._observe()
         if not args.dry_run:
             input("Robot standing, desk clear except can + tray, e-stop ready. Press Enter to engage the arm ...")
         try:
@@ -102,3 +162,4 @@ if __name__ == "__main__":
     with open(out, "w") as f:
         json.dump(result, f, indent=1, default=str)
     print("result:", ok, err, "->", out)
+    sys.exit(0 if ok else 1)

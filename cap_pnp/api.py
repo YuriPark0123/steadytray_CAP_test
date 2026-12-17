@@ -99,6 +99,30 @@ class RobotAPI:
     # ------------------------------------------------------------------ perception
     def _observe(self):
         frame = self.robot.camera_frame()
+        if getattr(self, "level_desk", False):
+            from perception import pitch_correction, apply_pitch
+            if not hasattr(self, "_pitch"):
+                tags = self._det.detect(frame)
+                if C.TAG_OBJECT_ID not in tags:
+                    return tags, frame
+                if self.holding or self.held:
+                    self.fail("cannot calibrate while holding")
+                angles = []
+                for i in range(3):
+                    if i:
+                        frame = self.robot.camera_frame()
+                        tags = self._det.detect(frame)
+                    if C.TAG_OBJECT_ID not in tags:
+                        self.fail("lost can during mount calibration")
+                    a = pitch_correction(frame, tags[C.TAG_OBJECT_ID], 2*C.OBJECT["half_h"])
+                    if a is None or not abs(a) <= np.deg2rad(2.0):
+                        self.fail("verify level desk, can height and camera mount")
+                    angles.append(a)
+                if np.ptp(angles) > np.deg2rad(.25):
+                    self.fail("unstable mount correction")
+                self._pitch = float(np.median(angles))
+                self._log("level_desk", None, dict(correction_deg=np.degrees(self._pitch)))
+            frame = apply_pitch(frame, self._pitch)
         return self._det.detect(frame), frame
 
     def detect(self, name):
@@ -133,7 +157,7 @@ class RobotAPI:
             if info.get("measured"):                         # median of 3 to 5 frames when available
                 more = [info]
                 for _ in range(4):
-                    f2 = self.robot.camera_frame(); o2 = self._det.detect(f2)
+                    o2, f2 = self._observe()
                     if tid in o2:
                         i2 = tray_from_tag(o2[tid], f2, exclude=excl)
                         if i2.get("measured") and abs(np.angle(np.exp(1j * (i2["yaw"] - info["yaw"])))) < 0.3:
@@ -291,7 +315,14 @@ class RobotAPI:
         """Walk dx metres forward and dy metres to the left (robot frame) with the stock locomotion controller.
         Afterwards every earlier detection is stale: call detect() again. Forward walking is limited so the desk
         front edge stays >= MIN_DESK_CLEAR in front of the pelvis (needs a detect('can') first)."""
+        if not np.isfinite([dx, dy]).all():
+            self.fail("invalid walk request")
         dx, dy = float(np.clip(dx, -MAX_WALK, MAX_WALK)), float(np.clip(dy, -MAX_WALK, MAX_WALK))
+        if hasattr(self.robot, "allow_walk"):
+            if not self.robot.allow_walk:
+                self.fail("base motion disabled")
+            scale = min(1., .12 / max(1e-6, np.hypot(dx, dy)))
+            dx, dy = dx*scale, dy*scale
         if dx > 0:
             if self.desk_edge is None:
                 self.fail("desk edge unknown: detect('can') before walking forward")
@@ -308,11 +339,18 @@ class RobotAPI:
             if pz < self.desk_z + 0.05:
                 self.fail("hand is not above the desk height: lift it before walking forward")
         speed = 0.10 if self.holding else 0.15
+        if hasattr(self.robot, "allow_walk"):
+            if self.holding and not self.is_grasped():
+                self.fail("lost grasp before walking")
+            if not self.holding and any(self.robot.tactile().values()):
+                self.fail("unexpected contact before walking")
         self.robot.walk(dx, dy, speed=speed, carry=("object",) if self.holding else ())
         self.epoch += 1
         if self.desk_edge is not None:
             self.desk_edge -= dx                        # dead reckoning until the next detect('can')
         self._log("walk", dict(dx=round(dx, 3), dy=round(dy, 3)), dict(epoch=self.epoch))
+        if hasattr(self.robot, "allow_walk") and self.holding and not self.is_grasped():
+            self.fail("lost grasp during walk")
         return dx, dy
 
     def _probe_plan(self, name, info):
@@ -346,8 +384,13 @@ class RobotAPI:
                 # A single dropped frame must not trigger a blind base command.
                 self.robot.step(.06)
                 info = self.detect(name)
+            if info is None and name == "can" and getattr(self, "search_walk", False):
+                from field_pick import recover_view
+                info = recover_view(self)
             if info is None:
                 self.fail(f"{name} not visible after stationary recheck")
+            if not np.isfinite(info["pos"]).all() or (name == "can" and not 0 <= info["tilt_deg"] <= 15):
+                self.fail("invalid pose for approach")
             if name == "tray" and not self.held and not with_plan:
                 return info
             plan = self._probe_plan(name, info)
@@ -378,13 +421,13 @@ class RobotAPI:
         self.robot.move_joints(q, 1.0)
         self.robot.move_joints(self.robot.home_q, 1.5); self._log("go_home", None, None)
 
-    def move_palm(self, pose, duration=1.5):
+    def move_palm(self, pose, duration=1.5, *, guard=None):
         """Straight-line (min-jerk) palm motion to a Pose. Returns True if reached within 1 cm.
         While an object is held the motion is limited to <= 0.25 m/s average."""
         if self.holding:
             dist = float(np.linalg.norm(pose.pos - self.robot.palm_pose(self.robot.q_des)[0]))
             duration = max(duration, dist / self.max_speed_holding)
-        ep, er = self.robot.move_palm(pose.pos, pose.R, duration)
+        ep, er = self.robot.move_palm(pose.pos, pose.R, duration, **({"guard": guard} if guard else {}))
         ok = bool(ep < 0.01)
         self._log("move_palm", dict(pos=np.round(pose.pos, 3).tolist(), duration=duration), dict(ok=ok, err=round(ep, 4)))
         return ok
@@ -449,7 +492,7 @@ class RobotAPI:
         return self._register_from_detection(name, self.detect(name))
 
     def _register_from_detection(self, name, info):
-        p, R = self.robot.palm_pose(self.robot.q_des)
+        p, R = self.robot.palm_pose(None if hasattr(self.robot, "hand") else self.robot.q_des)
         if info is not None and info["tilt_deg"] < 40:
             off = R.T @ (info["pos"] - p); ax = R.T @ info["axis"]; src = "vision"
         else:
@@ -484,8 +527,12 @@ class RobotAPI:
         self._log("on_tray", name, dict(ok=ok, inside=inside, upright=upright, on_surface=on_surface)); return ok
 
     # ------------------------------------------------------------------ namespace for the program
+    def guarded_pick(self):
+        from field_pick import guarded_pick
+        return guarded_pick(self)
+
     def namespace(self):
-        fns = ["detect", "refresh_grasp", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
+        fns = ["guarded_pick", "detect", "refresh_grasp", "plan_side_grasp", "plan_place", "go_ready", "go_home", "move_palm", "move_palm_relative",
                "set_hand", "release_object", "lower_until_contact", "wait", "tactile", "is_grasped", "register_held", "release_held", "on_tray", "log", "fail",
                "walk", "approach"]
         ns = {f: getattr(self, f) for f in fns}

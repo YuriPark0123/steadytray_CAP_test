@@ -61,7 +61,10 @@ class Revo2Adapter:
     TOUCH_THRESHOLD = 50                     # max(normal_force1..3) at or above this counts as contact (VERIFY)
     FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 
-    def __init__(self, port=None, slave_id=None, dry_run=False, speed=500):
+    def __init__(self, port=None, slave_id=None, dry_run=False, speed=500, side="right"):
+        if side not in ("left", "right") or (side == "left" and (not port or slave_id is None)):
+            raise ValueError("specify the hand side, left port and slave ID explicitly")
+        self.side = side
         self.port = port or self.PORT
         self.slave_id = self.SLAVE_ID if slave_id is None else slave_id
         self.speed = int(speed)
@@ -106,8 +109,9 @@ class Revo2Adapter:
                 if self._loop.time() > t_end:
                     raise RuntimeError(f"Revo2 0x{self.slave_id:02X} on {self.port} not answering: {e}")
                 await aio.sleep(2.0)
-        if "right" not in str(info.hand_type).lower():
-            raise RuntimeError(f"expected the right hand on {self.port}, got {info.description}")
+        if self.side not in str(info.hand_type).lower() or not info.uses_revo2_touch_api():
+            lib.modbus_close(client)
+            raise RuntimeError(f"expected the {self.side} Touch hand on {self.port}, got {info.description}")
         await client.set_finger_unit_mode(self.slave_id, lib.FingerUnitMode.Normalized)
         if info.uses_revo2_touch_api():
             await client.touch_sensor_setup(self.slave_id, 0x1F)
@@ -126,6 +130,8 @@ class Revo2Adapter:
     # ---------------------------------------------------------------- interface used by G1Revo2Real
     def set_positions(self, q6):
         q6 = np.clip(np.asarray(q6, float), 0, self.SIM_MAX)
+        if q6.shape != (6,) or not np.isfinite(q6).all():
+            raise ValueError("invalid finger command")
         self.q_cmd = q6
         if self.sdk is None:
             return
@@ -137,6 +143,8 @@ class Revo2Adapter:
         if self.sdk is None:
             return self.q_cmd.copy()
         sdk = np.asarray(list(self._call(lambda: self._client.get_finger_positions(self.slave_id))), float)
+        if sdk.shape != (6,) or not np.isfinite(sdk).all() or not np.all((0 <= sdk) & (sdk <= self.SDK_MAX)):
+            raise RuntimeError("invalid normalized finger feedback")
         q = np.zeros(6)
         for i, j in enumerate(self.SIM_TO_SDK):
             q[j] = sdk[i] / self.SDK_MAX * self.SIM_MAX[j]
@@ -155,20 +163,23 @@ class Revo2Adapter:
         if self.sdk is None:
             return out
         items = self._call(lambda: self._client.get_touch_sensor_status(self.slave_id))
+        items = list(items)
+        if len(items) != len(self.FINGERS):
+            raise RuntimeError("incomplete Revo2 touch response")
         for name, it in zip(self.FINGERS, items):
             out[name] = max(it.normal_force1, it.normal_force2, it.normal_force3) >= self.TOUCH_THRESHOLD
         return out
 
 
 class G1Revo2Real:
-    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None, timing=False):
+    def __init__(self, net_iface, dry_run=True, xml=os.path.join(HERE, "assets", "scene.xml"), cam_extrinsics=None, timing=False, twin=None):
         # kinematic twin: same model and IK as the simulation, never stepped
         from robot import G1Revo2Sim
         self.timing = Timings() if timing else None
         self.last_frame_timing = None
-        self.kin = G1Revo2Sim(xml, stand=C.STAND, record=False, render_camera=False)
+        self.kin = twin if twin is not None else G1Revo2Sim(xml, stand=C.STAND, record=False, render_camera=False)
         self.m, self.d = self.kin.m, self.kin.d
-        self.names = [self.m.joint(j).name for j in range(29)]
+        self.names = [self.m.joint(j).name for j in self.kin.robot_j]
         self.dry_run = dry_run
         self.hand = Revo2Adapter(dry_run=dry_run)
         if not dry_run and self.hand.sdk is None:
@@ -177,6 +188,7 @@ class G1Revo2Real:
         self.q_meas = np.zeros(29); self.dq_meas = np.zeros(29)
         self._have_state = threading.Event()
         self.q_des = None; self.weight = 0.0
+        self.allow_walk = False
         self.cam_extrinsics = cam_extrinsics      # 4x4 torso->camera (MuJoCo camera axes); None = model pose
         if not dry_run:
             from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber, ChannelFactoryInitialize
@@ -202,7 +214,11 @@ class G1Revo2Real:
     def _on_state(self, msg):
         for i in range(29):
             self.q_meas[i] = msg.motor_state[i].q; self.dq_meas[i] = msg.motor_state[i].dq
-        self._camera_state = time.monotonic(), self.q_meas.copy()
+        now = time.monotonic()
+        self._camera_state = now, self.q_meas.copy()
+        self.policy_state = (now, self.q_meas.copy(), self.dq_meas.copy(),
+                             np.asarray(msg.imu_state.quaternion, dtype=float).copy(),
+                             np.asarray(msg.imu_state.gyroscope, dtype=float).copy())
         self._have_state.set()
 
     def _loop(self, hz=100):
@@ -223,7 +239,7 @@ class G1Revo2Real:
                     if last_publish is not None:
                         self.timing.samples["arm_publish_interval"].append((now - last_publish) * 1000)
                     last_publish = now
-            else:
+            elif not getattr(self, "read_only", False):
                 self.q_meas[:] = self.q_des           # dry run: perfect tracking
             time.sleep(max(0.0, dt - (time.time() - t0)))
 
@@ -235,19 +251,27 @@ class G1Revo2Real:
         dist = float(np.hypot(dx, dy))
         if dist < 0.01:
             return
+        if not np.isfinite([dx, dy, speed]).all() or not (0 < speed <= .15 and dist <= .120001):
+            raise ValueError("invalid walk command")
         T = dist / speed
         vx, vy = dx / T, dy / T
         if self.dry_run:
             print(f"[dry-run] walk dx={dx:+.3f} dy={dy:+.3f} (vx={vx:+.2f} vy={vy:+.2f} for {T:.1f}s) -- not sent")
             return
+        if not self.allow_walk:
+            raise RuntimeError("base motion disabled; use --allow-walk in a clear workcell")
         if getattr(self, "_loco", None) is None:
             from unitree_sdk2py.g1.loco.g1_loco_client import LocoClient
             self._loco = LocoClient(); self._loco.SetTimeout(10.0); self._loco.Init()
-        code = self._loco.SetVelocity(vx, vy, 0.0, T)
-        if code != 0:
-            raise RuntimeError(f"LocoClient.SetVelocity refused (code {code}): is the robot in the stock walking mode?")
-        time.sleep(T + 0.2)
-        self._loco.StopMove()
+        try:
+            code = self._loco.SetVelocity(vx, vy, 0.0, T)
+            if code != 0:
+                raise RuntimeError(f"LocoClient.SetVelocity refused (code {code})")
+            time.sleep(T + 0.2)
+        finally:
+            stop = self._loco.StopMove()
+            if stop not in (None, 0):
+                raise RuntimeError(f"StopMove failed ({stop})")
         time.sleep(1.0)                               # let the gait settle before looking again
 
     def engage(self, seconds=2.0):
@@ -275,6 +299,8 @@ class G1Revo2Real:
         import mujoco; mujoco.mj_kinematics(self.m, self.d)
 
     def ik(self, pos, R, q0=None, iters=150, **kw):
+        if not self.dry_run and time.monotonic()-self._camera_state[0] > .10:
+            raise RuntimeError("stale joint feedback during arm motion")
         self._sync_kin(); self.kin.q_des = self.q_des.copy()
         return self.kin.ik(pos, R, q0=self.q_des if q0 is None else q0, iters=iters, **kw)
 
@@ -282,16 +308,25 @@ class G1Revo2Real:
         self._sync_kin()
         return self.kin.palm_pose(self.q_meas.copy() if q is None else q)
 
-    def move_palm(self, pos, R, duration=1.5, settle=0.3):
+    def move_palm(self, pos, R, duration=1.5, settle=0.3, guard=None):
         from scipy.spatial.transform import Rotation as Rot, Slerp
         p0, R0 = self.palm_pose(self.q_des)
         sl = Slerp([0, 1], Rot.from_matrix(np.stack([R0, R])))
         n = max(2, int(duration * 100))
         for i in range(1, n + 1):
+            if guard is not None and i % 2 == 1:
+                guard()
             s = i / n; s = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
             q, _, _ = self.ik(p0 + s * (pos - p0), sl(s).as_matrix(), iters=30)
             self.q_des = self._limit_step(q); time.sleep(duration / n)
-        q, ep, er = self.ik(pos, R, iters=200); self.q_des = self._limit_step(q); time.sleep(settle)
+        q, ep, er = self.ik(pos, R, iters=200); self.q_des = self._limit_step(q)
+        if guard is None:
+            time.sleep(settle)
+        else:
+            for _ in range(round(settle / .02)):
+                guard()
+                time.sleep(.02)
+            guard()
         pm, Rm = self.palm_pose()
         return float(np.linalg.norm(pm - pos)), er
 
@@ -338,6 +373,10 @@ class G1Revo2Real:
             if timing is not None:
                 timing.record("hand_step", start)
 
+    @property
+    def hand_des(self):
+        return self.hand.q_cmd
+
     def tactile(self):
         if self.timing is None or self.hand.sdk is None:
             return self.hand.touch()
@@ -376,7 +415,7 @@ class G1Revo2Real:
         else:
             raise RuntimeError("RGB-D frames older than 150 ms at receipt")
         self.last_frame_timing = stamp
-        if self.dry_run:
+        if self.dry_run and not getattr(self, "read_only", False):
             joints = self.q_meas.copy()
         else:
             when, joints = self._camera_state

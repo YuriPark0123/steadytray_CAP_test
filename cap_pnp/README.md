@@ -87,11 +87,30 @@ python cap_pnp/tools/cap_perception_check.py --n 100 --timing-out results/prefli
 
 - 캔과 트레이를 움직이지 않은 상태에서 `can_seen`, `tray_seen`, `can_sized`, `tray_measured`와 `max_can_miss_frames`를 확인한다. 태그를 읽어도 깊이로 크기를 측정하지 못할 수 있다.
 - 줄자로 측정한 캔 중심을 미터로 `--reference-can X Y Z`에 주면 `can.bias_xyz_mm`에 관측 중앙값에서 실측값을 뺀 차이가 기록된다. 골반 기준 앞이 +X, 왼쪽이 +Y, 바닥 기준 위가 +Z다. `p95_spread_mm`은 중앙값 주변의 흔들림이다. 절대 위치 정확도는 별도로 확인해야 한다.
-- `support_tilt_deg`는 캔 주변 지지면의 추정 기울기다. 수평인 책상에서 값이 크면 카메라 장착각과 관절 상태를 먼저 확인한다. 자동 보정에 쓰지 않는다. 장착각 오차를 ±1.5°로 모의한 시험에서 실패가 있었다.
+- `support_tilt_deg`는 캔 주변 지지면의 추정 기울기다. 수평인 책상에서 값이 크면 카메라 장착각과 관절 상태를 먼저 확인한다. 기본 설정은 보정하지 않는다. 장착각 오차를 ±1.5°로 모의한 시험에서 실패가 있었다.
 - `timing.tag_compute`, `size_compute`, `tray_compute`는 계산 시간이다. `unknown_clock_frames`가 있으면 해당 프레임의 `receipt_to_*`는 수신 이후 시간만 나타낸다. 점검 도구는 캔과 트레이를 모두 처리하므로 연속 프레임 검사 간격은 카메라의 프레임 주기와 다를 수 있다.
 - `run_real.py`는 단일 팔 실험용이다. 기본 파일 프로그램은 손을 준비하고 캔을 다시 확인한 뒤에 팔을 뻗는다. 위치 차이가 3~25 mm면 같은 방향에서 다시 계획한다. 그보다 크거나 확인에 실패하면 중단한다. 팔로 태그가 가려지는 동안의 물체 이동은 추적하지 않는다. 놓기 전에 파지를 재검사하고 첫 하강량을 5 mm로 줄였다. 안착 검사에는 반지름도 포함한다. 이 변경은 MuJoCo에서만 시험했다.
-- 실기 카메라는 관절 상태를 반영해 매번 포즈를 갱신한다. 수신 때 호스트 기준 150 ms를 넘긴 영상을 최대 세 프레임까지 다시 확인하고 관절 상태가 100 ms를 넘겼으면 카메라 사용을 중단한다. 이 값은 실험 설정이다. 장치 시계만 제공되는 경우 영상의 절대 나이를 판정할 수 없다. 첫 관측은 준비용으로 버린다. 단일 팔 프로그램은 미검출 시 제자리에서 재확인하고, 계속 보이지 않으면 멈춘다. 태그를 찾으려고 움직이는 동작은 MuJoCo 운반 경로에만 있다.
+- 실기 카메라는 관절 상태를 반영해 매번 포즈를 갱신한다. 수신 때 호스트 기준 150 ms를 넘긴 영상을 최대 세 프레임까지 다시 확인하고 관절 상태가 100 ms를 넘겼으면 카메라 사용을 중단한다. 이 값은 실험 설정이다. 장치 시계만 제공되는 경우 영상의 절대 나이를 판정할 수 없다. 첫 관측은 준비용으로 버린다. 단일 팔 프로그램은 미검출 시 제자리에서 재확인하고, 계속 보이지 않으면 멈춘다. 실기 탐색 보행은 별도 옵션으로만 켠다.
 - `--dry-run`은 모터 명령을 보내지 않는다. 손 접촉도 발생하지 않으므로 파지 성공 시험에 사용할 수 없다. 하단 실기 전 확인 항목을 참고한다.
+
+### 단일 팔 집기와 양손 전환 점검
+
+**실물 검증 전이다.** 아래 명령은 저장소 루트에서 실행한다. `--plan-only`는 로봇을 열지 않는다. Astra는 기존 로그인과 모델 연결이 필요하다. `--backend plan --program 파일.py --plan-only`로 저장한 계획도 확인할 수 있다.
+
+```bash
+python cap_pnp/run_real.py --backend astra --plan-only --instruction "캔을 집어서 트레이에 올려놔."
+python cap_pnp/tools/cap_perception_check.py --net eth0 --n 100 --timing-out results/camera.json
+python cap_pnp/run_post_check.py --out results/post_sim.json
+python cap_pnp/run_post_check.py --iface eth0 --n 30 --out results/post_readonly.json
+```
+
+- `run_real.py`는 작은 평면 트레이용이다. Astra와 저장 계획은 모든 단계를 검증한 뒤 `placed`와 `center` 조합만 로컬 집기 프로그램에 연결한다. 실제 놓는 지점은 도달 가능한 트레이 안쪽이다. 중심점까지의 정밀 배치는 보장하지 않는다. 운반 지시는 실행 전에 거절한다. 기존 `file`과 `anthropic`은 별도 프로그램 실행 경로다.
+- 기본 프로그램은 엄지 대립과 굽힘을 0으로 펴고 접근한다. 접근 중 엄지 접촉 시 현재 구간 시작점으로 물러난다. 접촉이 사라졌을 때만 다시 인식해 한 번 더 시도한다. 마지막 진입에서 걸렸으면 손목 쪽으로 목표를 10 mm 옮기고 역기구학을 다시 확인한다. 목표 위치에서 엄지를 대립시킨 뒤 손을 닫는다.
+- `--touch-threshold`는 Revo2 원시 접촉 기준이다. 기본 50은 실물 보정 전 값이다. 엄지와 다른 두 손가락 이상이 3회 연속 닿아야 든다. 덜 닿은 손가락만 최대 4번 조정한다. 든 뒤에는 태그로 상승량과 손 안의 위치를 확인한다. 안 보이면 접촉을 유지하면서 왼쪽으로 최대 55 mm씩 두 번 옮겨 확인한다. 계속 안 보이면 놓기를 중단한다. 물체가 손에 남을 수 있다.
+- `--level-desk`는 수평을 확인한 책상과 높이 120 mm의 캔에서만 사용한다. 카메라 점검과 단일 팔 제어가 같은 평면 추정 함수를 사용한다. 세 추정치 중 하나라도 ±2°를 넘거나 범위가 0.25°보다 크면 중단한다. 점검 결과는 다른 실행에 자동 적용되지 않는다.
+- 보행은 기본 꺼짐이다. `--allow-walk`는 한 번에 최대 12 cm의 접근을 허용한다. `--search-walk`도 켜면 빈손일 때 제자리 재관측 후 트레이와 책상 모서리를 두 번 확인하고 최대 세 번 8 cm 이내로 탐색한다. 캔 위치가 두 프레임에서 1 cm 이내로 일치해야 계속한다. 경로상의 사람이나 장애물을 감지하는 기능은 없다.
+- `run_post_check.py`는 기둥 손잡이 트레이에 캔을 놓은 상태로 시작한다. 기본은 MuJoCo다. `--iface` 사용 시 G1 상태와 D435를 읽고 정책 출력을 계산한다. 전신·팔 명령을 송신하지 않는다. 영상 시각이 불명확하거나 75 ms 초과, 관절 상태가 100 ms 초과, 태그 누락 시 중단한다. `outside_model_limits`와 `outside_ik_limits`는 각각 모델의 관절 한계와 팔 제어에서 좁혀 둔 범위를 뜻한다. 이 도구는 정지 자세의 진단용이다.
+- **`--grip-test`를 추가하면 손가락이 실제로 움직인다.** 트레이를 완전히 받치고 양손을 미리 대기 자세에 정렬해야 한다. 두 손목 오차가 각각 10 mm와 5° 이내인지 검사한다. 양손의 서로 다른 `--left-port`, `--right-port`와 `--left-id`, `--right-id`, 보정한 `--touch-threshold` 및 `GRIP` 입력이 필요하다. 양손 각각 엄지와 다른 손가락 하나 이상을 세 번 검사하고 대기 자세 복귀를 시도한다. 팔 자동 정렬, 트레이 들기, 실물 제어기 전환은 포함하지 않는다.
 
 ### 추론 지연과 관측 시점 확인
 
@@ -122,7 +141,7 @@ python cap_pnp/tools/cap_perception_check.py --no-dds --n 300 --timing-out resul
 
 결과 JSON의 `trace`에서 `grasp_support`, `adjust_grasp`, `retry_grasp`, `verify_lift`, `handle_support`, `adjust_handle`을 확인한다. 자동 보정은 MuJoCo 운반 경로에서만 동작한다.
 
-- 단일 팔 실기 프로그램 `run_real.py`에서 선택 옵션 `--monitor-grasp`은 같은 위치 판정을 기록한다. 실기 움직임 결정에는 사용하지 않는다. 이 옵션은 추가 직렬 읽기로 지연이 생긴다. 기본값은 꺼져 있다. 실물 검증 전이며 dry-run에서는 측정값이 없어 판정이 비어 있다.
+- 단일 팔 실기 프로그램 `run_real.py`에서 선택 옵션 `--monitor-grasp`은 위치 판정을 기록한다. 기본 집기 경로에서는 접촉한 손가락의 명령과 측정 위치 차이가 0.02 rad 이상일 때만 지지로 인정한다. 이 옵션은 추가 직렬 읽기로 지연이 생긴다. 기본값은 꺼져 있다. 실물 검증 전이며 dry-run에서는 측정값이 없어 판정이 비어 있다.
 - [원본 왼손 교정 로그](https://github.com/eliizavetas/agentic-tactile-vla/blob/00fa8f8beb532d866c9efb416de5bb5a3983d9ec/data/raw/ramp_left_20260819_022049.csv)를 내려받아 `python cap_pnp/replay_grasp.py ramp_left_20260819_022049.csv`로 재생할 수 있다. 58개 교정 구간 중 위치만으로 2개, 기록된 모터 신호까지 쓰면 18개에서 세 손가락 이상의 지지 근거가 검출됐다. 교정 구간별 검출 수이며 이 파일에 집기·놓기 성공 여부는 없다. 실기 Touch 값과 MuJoCo 토크에 이 모터 신호의 임계값을 적용하지 않는다.
 
 ### 동작과 검증 범위
@@ -150,7 +169,7 @@ python cap_pnp/tools/cap_perception_check.py --no-dds --n 300 --timing-out resul
 | `perception.py` | AprilTag → 캔·트레이 포즈. 입력은 (영상, K, 카메라 월드 포즈)이고 sim과 실기가 같은 코드를 쓴다 |
 | `api.py` | **CaP API.** LLM 프로그램이 부를 수 있는 함수 전부이고, 모든 호출을 trace로 남긴다 |
 | `cap.py` | 프롬프트(`prompts/cap_system.md`), LLM 백엔드(Anthropic API 또는 저장 프로그램 재생), AST 정적 검사, 샌드박스 실행 |
-| `programs/pick_can_place_tray.py` | 기준 프로그램. 프롬프트에 적힌 API만 써서 오프라인으로 작성 |
+| `programs/pick_can_place_tray.py` | 엄지 접근 감시와 재시도를 포함한 기본 단일 팔 프로그램 |
 | `programs/generated/gen_promptonly_subagent.py` | **도구와 파일 접근 없이 프롬프트만 받은 별도 LLM 인스턴스가 생성한 프로그램**(프롬프트 충분성 검증용) |
 | `run_cap.py` | sim 실행과 평가(배치 무작위화, 도메인 무작위화, ground truth 판정) |
 | `hand_lab.py`, `sweep_grasp.py` | 손만 있는 실험 환경(mocap Revo2)과 그립·놓기 파라미터 스윕 |

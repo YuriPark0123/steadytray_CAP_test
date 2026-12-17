@@ -79,9 +79,16 @@ def pick_can(api):
         if can["tilt_deg"] > 15:
             api.fail("can tilted")
         grip = api.plan_side_grasp(can)
+        from field_pick import approach_open, retry_target
+        api.set_hand("open")
+        if attempt == 2 and api.thumb_blocked:
+            grip = retry_target(api, grip)
+        if not approach_open(api, grip):
+            if attempt == 2:
+                api.fail("early contact twice")
+            api._log("retry_grasp", attempt, "early contact")
+            continue
         api.set_hand("pre_grasp")
-        if not api.move_palm(grip.pregrasp, duration=1.5) or not api.move_palm(grip.grasp, duration=1.2):
-            api.fail("could not reach can")
         if close_and_check(api, attempt):
             break
         # Unhook the thumb before retracting the other fingers and the palm.

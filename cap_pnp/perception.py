@@ -295,3 +295,47 @@ def tray_from_tag(t: TagObs, frame=None, exclude=None):
     centre_xy = t.pos[:2] - Rz @ off
     return dict(pos=np.array([centre_xy[0], centre_xy[1], t.pos[2]]), yaw=float(yaw),
                 half_size=np.array(C.TRAY["half"][:2]), surface_z=float(t.pos[2]), tag_xy=t.pos[:2].copy())
+
+
+def support_normal(frame, tag, height):
+    """Estimate tilt in the ring around a resting can, independently of the marker normal.
+    A sloping desk, bad joint pose or mount calibration can all cause non-zero tilt.
+    """
+    points = cloud(frame)
+    if points is None:
+        return None
+    delta = points - tag.pos
+    radius = np.linalg.norm(delta[:, :2], axis=1)
+    patch = delta[(radius > .07) & (radius < .14) & (np.abs(delta[:, 2] + height) < .012)]
+    if len(patch) < 100:
+        return None
+    for _ in range(2):
+        centred = patch - patch.mean(axis=0)
+        _, spread, basis = np.linalg.svd(centred, full_matrices=False)
+        if spread[1] < .02 * np.sqrt(len(patch)):
+            return None
+        normal = basis[-1]
+        patch = patch[np.abs(centred @ normal) < .005]
+        if len(patch) < 100:
+            return None
+    if np.std((patch-patch.mean(axis=0)) @ normal) > .0025:
+        return None
+    return normal if normal[2] >= 0 else -normal
+
+
+def pitch_correction(frame, tag, height):
+    """One-axis mount correction. Use only on an independently level, stationary bench."""
+    n = support_normal(frame, tag, height)
+    if n is None:
+        return None
+    axis = frame.cam_R[:, 0]
+    up = np.array([0., 0., 1.])
+    if abs(axis @ (n-up)) > .009:
+        return None
+    return float(np.arctan2(axis @ np.cross(n, up), n @ up - (n @ axis)*(up @ axis)))
+
+
+def apply_pitch(frame, radians):
+    from scipy.spatial.transform import Rotation
+    from dataclasses import replace
+    return replace(frame, cam_R=frame.cam_R @ Rotation.from_rotvec([radians, 0., 0.]).as_matrix())

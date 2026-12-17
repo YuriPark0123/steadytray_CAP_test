@@ -247,13 +247,15 @@ class G1Revo2Sim:
         return q, float(np.linalg.norm(pos - p)), float(np.linalg.norm((target_q * Rot.from_matrix(Rm).inv()).as_rotvec()))
 
     # ------------------------------------------------------------------ motions
-    def move_palm(self, pos, rot, duration=1.5, settle=0.3):
+    def move_palm(self, pos, rot, duration=1.5, settle=0.3, guard=None):
         """Min-jerk Cartesian motion of the palm frame (from its current commanded pose). Returns max IK error."""
         p0, R0 = self.palm_pose(self.q_des)
         slerp = Slerp([0, 1], Rot.from_matrix(np.stack([R0, rot])))
         n = max(2, int(duration * 100))
         worst = 0.0
         for i in range(1, n + 1):
+            if guard is not None and i % 2 == 1:
+                guard()
             s = i / n; s = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
             q, ep, er = self.ik(p0 + s * (pos - p0), slerp(s).as_matrix(), iters=30)
             worst = max(worst, ep)
@@ -261,7 +263,13 @@ class G1Revo2Sim:
             self.step(duration / n)
         q, ep, er = self.ik(pos, rot, iters=200)
         self.q_des = q
-        self.step(settle)
+        if guard is None:
+            self.step(settle)
+        else:
+            for _ in range(round(settle / .02)):
+                guard()
+                self.step(.02)
+            guard()
         return ep, er
 
     def move_palm_guarded(self, direction, max_dist=0.12, speed=0.04, stall=0.006):

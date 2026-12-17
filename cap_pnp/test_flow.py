@@ -51,6 +51,14 @@ class FlowTests(unittest.TestCase):
         self.assertAlmostEqual(log["wall_s"], log["sim_s"], delta=.00101)
         self.assertEqual(self.robot.caption, "ready")
 
+    def test_no_motion_after_transient_tray_loss_during_preparation(self):
+        ok = dict(base_supported=True,controller="cap",can_on_tray=True,
+                  desk_clear=True,post_contacts=[0,0])
+        self.api.handoff_observation = Mock(side_effect=[ok,dict(ok,can_on_tray=False),ok])
+        with self.assertRaisesRegex(TaskFailure, "preparation state changed"):
+            self.concurrent_request("preparation")
+        self.assertEqual(self.api.trace[-1]["out"]["checks"], 2)
+
     def test_transient_loss_rejects_response(self):
         ok = dict(post_contacts=[5, 6], can_tilt_deg=2.)
         self.api.check_handoff = Mock(side_effect=[ok, TaskFailure("slip"), ok, ok])

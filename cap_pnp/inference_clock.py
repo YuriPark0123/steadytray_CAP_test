@@ -37,6 +37,15 @@ def during_inference(api, phase, request):
                     n = min(stride, due - steps)
                     r.step(n*r.dt)
                     steps += n
+                    if invalid is None and phase == "preparation":
+                        obs = api.handoff_observation()
+                        entry["checks"] += 1
+                        if not (obs["base_supported"] and obs["controller"] == "cap"
+                                and obs["can_on_tray"] and obs["desk_clear"]
+                                and not any(obs["post_contacts"]) and not api.holding and not api.held):
+                            invalid = TaskFailure("preparation state changed while waiting for model")
+                            entry["rejected_at"] = round(float(r.d.time), 4)
+                            r.caption = "Handoff blocked"
                     if invalid is None and phase == "handoff":
                         try:
                             obs = api.check_handoff()

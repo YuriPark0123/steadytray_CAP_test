@@ -286,17 +286,23 @@ class CarryAPI(RobotAPI):
                 self.robot.move_joints(self.robot.home_q, 1.0)
                 self._log("align_to_tray", None, dict(dx=round(dx, 3), dy=round(dy, 3))); return tray
             self.log(f"tray centre at {np.round(tray['pos'][:2], 3).tolist()}: walking dx={dx:+.3f} dy={dy:+.3f}")
-            # arms stay down (RobotAPI.walk raises the right hand to the ready pose, which is where the right
-            # handle is from this stance); the desk edge ends up 24 cm ahead, same as the carry stance needs
-            self.robot.move_joints(self.robot.home_q, 1.0)
-            dx, dy = np.clip([dx, dy], -0.3, 0.3)
-            if dx > 0 and (self.desk_edge is None or self.desk_edge - dx < MIN_DESK_CLEAR):
-                self.fail("insufficient desk clearance to align")
-            self.robot.walk(float(dx), float(dy), speed=0.10)
-            self.epoch += 1
-            if self.desk_edge is not None:
-                self.desk_edge -= dx
+            self.adjust_stance(*np.clip([dx, dy], -0.3, 0.3))
         self.fail("could not line up with the tray")
+
+    def adjust_stance(self, dx, dy):
+        """Relative motion in the empty-handed CaP phase only. Keep arms beside the body."""
+        r = self.robot
+        if (r.mode != "cap" or not r.d.eq_active[r.weld] or self.holding or self.held or
+                getattr(self, "_handle_grip", None) or any(r.post_contacts()) or r.desk_contacts or
+                not np.isfinite([dx, dy]).all() or max(abs(dx),abs(dy)) > .3):
+            self.fail("unsafe stance change")
+        if dx > 0 and (self.desk_edge is None or not self.desk_edge - dx >= MIN_DESK_CLEAR):
+            self.fail("insufficient desk clearance to align")
+        r.move_joints(r.home_q, 1.0)
+        r.walk(float(dx), float(dy), speed=0.10)
+        self.epoch += 1
+        if self.desk_edge is not None:
+            self.desk_edge -= dx
 
     def _tray_pose(self):
         if self.vision_servo:

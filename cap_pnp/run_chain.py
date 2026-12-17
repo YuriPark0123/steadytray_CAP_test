@@ -82,8 +82,8 @@ def main():
     ap.add_argument("--backend", choices=["file", "anthropic", "astra", "local", "plan"],
                     help="default: astra via Codex for --instruction, otherwise file")
     ap.add_argument("--model")
-    ap.add_argument("--handoff", choices=["preplanned", "live"], default="preplanned",
-                    help="use the initial policy plan and local checks, or continue physics while Astra reselects")
+    ap.add_argument("--handoff", choices=["preplanned", "live", "contract"], default="preplanned",
+                    help="preplanned uses local conditions, contract asks Astra to prepare the receiver state after placement, live reselects after grip")
     ap.add_argument("--instruction", help="Astra selects policies from policy_catalog.json by default")
     ap.add_argument("--generate-only", action="store_true", help="print and save the program without moving")
     ap.add_argument("--policy", help="JIT policy (default: carry_config.POLICY)")
@@ -97,8 +97,8 @@ def main():
     ap.add_argument("--gt_servo", action="store_true", help="diagnostic: use simulator tray pose for final approach")
     args = ap.parse_args()
     backend = args.backend or ("astra" if args.instruction is not None else "file")
-    if args.handoff == "live" and backend != "astra":
-        ap.error("--handoff live requires Astra")
+    if args.handoff in ("live", "contract") and backend != "astra":
+        ap.error("online handoff requires Astra")
     if args.program and backend not in ("file", "plan"):
         ap.error("choose either a program to replay or an instruction to generate")
     if args.instruction is not None and backend in ("file", "plan"):
@@ -168,7 +168,8 @@ def main():
             sim.step(0.5)
             if "orchestration" in meta:
                 ok, err = orchestrator.execute(api, language_carry.CarrySkills(api), meta, handoff=args.handoff,
-                                               wait_for=lambda call: during_inference(api, "handoff", call))
+                                               wait_for=lambda call: during_inference(api, "handoff", call),
+                                               wait_prepare=lambda call: during_inference(api, "preparation", call))
             else:
                 ok, err = execute(code, api)
             res = summarize(sim, api, ok, err, meta.get("orchestration", {}).get("goal", "carried"))
@@ -182,7 +183,7 @@ def main():
     args.out.write_text(json.dumps(res, indent=1, default=str, ensure_ascii=False) + "\n")
     print(json.dumps({k: v for k, v in res.items() if k not in ("trace", "timeline")}, indent=1))
     for t in api.trace:
-        if t["fn"] in ("inference_clock", "view_search", "view_recovered", "approach_walk", "select_policy", "policy_complete", "policy_handoff", "orchestration_failed",
+        if t["fn"] in ("bridge_contract", "inference_clock", "view_search", "view_recovered", "approach_walk", "select_policy", "policy_complete", "policy_handoff", "orchestration_failed",
                        "grasp_handles", "lift_tray", "align_to_tray", "grasp_tray", "carry_walk", "turn_left", "turn_right",
                        "walk_forward", "stopped_distance", "place_can", "grasp_support",
                        "adjust_grasp", "retry_grasp", "verify_lift", "handle_support", "adjust_handle", "fail"):

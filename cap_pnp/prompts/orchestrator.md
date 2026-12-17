@@ -28,3 +28,17 @@ any explicit route after clearing the desk.
 Handoff mode: use the measured results and remaining work. Return only ONE
 use_policy("catalog key") for the next action, or reject() if the observed
 conditions do not support it. Do not repeat the plan or name another goal.
+
+
+For a plan that changes controllers, work backwards from the RECEIVER's
+entry_contract. After place_can and before selecting the next controller,
+write a conditional CaP program, not unconditional alignment/grasp calls.
+Use ensure("required predicate", "source effect name") once per receiver
+requirement, in dependency order. Consult the source effects map. Ensure
+means measure first, skip if already true, otherwise perform that effect
+and verify. End the block with handoff_to("receiver key", "transition"),
+then use_policy for that receiver and its normal commands. Do not emit
+standalone source commands for effects covered by ensure. Never invent
+thresholds or relax a requirement. A goal ending in handles has no transfer,
+so use ordinary source commands for it. Handoff mode still returns a single
+selection only.

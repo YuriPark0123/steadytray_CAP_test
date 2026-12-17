@@ -1,0 +1,112 @@
+{
+  "walks": [
+    {
+      "start": 13.828000000001287,
+      "holding": false,
+      "goal": [
+        0.0,
+        -0.060410718355915896
+      ],
+      "settled": true,
+      "end": 18.012000000000896,
+      "actual": [
+        -0.0026839049487523328,
+        -0.05757042275051455
+      ],
+      "samples": 209,
+      "swings": [
+        1,
+        1
+      ],
+      "sole_max_mm": [
+        17.61,
+        18.01
+      ],
+      "pelvis_camera_range_mm": [
+        33.46,
+        33.49
+      ],
+      "min_fingers": null,
+      "thumb_continuous": null
+    },
+    {
+      "start": 28.71999999999496,
+      "holding": true,
+      "goal": [
+        -0.001997841672144729,
+        0.15810036559348578
+      ],
+      "settled": true,
+      "end": 37.565999999999946,
+      "actual": [
+        -0.003948525234173789,
+        0.15231913701988825
+      ],
+      "samples": 389,
+      "swings": [
+        3,
+        3
+      ],
+      "sole_max_mm": [
+        17.95,
+        17.65
+      ],
+      "pelvis_camera_range_mm": [
+        33.43,
+        33.72
+      ],
+      "min_fingers": 5,
+      "thumb_continuous": true
+    },
+    {
+      "start": 61.5020000000292,
+      "holding": false,
+      "goal": [
+        -0.00277,
+        -0.055240000000000004
+      ],
+      "settled": true,
+      "end": 65.68600000002832,
+      "actual": [
+        -0.004251748540232103,
+        -0.04981251103764775
+      ],
+      "samples": 209,
+      "swings": [
+        1,
+        1
+      ],
+      "sole_max_mm": [
+        17.63,
+        17.92
+      ],
+      "pelvis_camera_range_mm": [
+        33.4,
+        33.46
+      ],
+      "min_fingers": null,
+      "thumb_continuous": null
+    }
+  ],
+  "plan_waits": [
+    {
+      "phase": "planning",
+      "wall_s": 8.2204788900126,
+      "sim_start": 0.0,
+      "sim_end": 8.219999999999414,
+      "checks": 0
+    },
+    {
+      "phase": "preparation",
+      "wall_s": 8.04937073700421,
+      "sim_start": 52.45200000001814,
+      "sim_end": 60.50200000002798,
+      "checks": 805
+    }
+  ],
+  "back_m": 1.106,
+  "peak_can_deg": 7.42,
+  "yaw_deg": -18.5,
+  "elapsed_s": 86.52525954099838,
+  "sim_s": 86.52399999997975
+}

@@ -1,0 +1,168 @@
+{
+  "success": true,
+  "error": null,
+  "layout": {
+    "seed": 2,
+    "offset": [
+      0.010464485369972656,
+      -0.06806035426343507
+    ],
+    "tray_pos": [
+      0.40360674277591546,
+      0.015616283421968816
+    ],
+    "tray_yaw": 0.010482502566472431,
+    "desk_h": 0.7322856052681179,
+    "obj_pos": [
+      0.41046448536997265,
+      -0.28806035426343507
+    ],
+    "obj": {
+      "radius": 0.030751604293466413,
+      "half_h": 0.055551466273330685,
+      "mass": 0.14199754943248305
+    }
+  },
+  "walks": [
+    {
+      "start": 5.599999999999605,
+      "holding": false,
+      "goal": [
+        0.0,
+        -0.08403661111594482
+      ],
+      "settled": true,
+      "end": 11.580000000000537,
+      "actual": [
+        -0.0023611499144023406,
+        -0.08120797125637023
+      ]
+    },
+    {
+      "start": 21.059999999999206,
+      "holding": true,
+      "goal": [
+        0.01186234080747589,
+        0.15780284620545695
+      ],
+      "settled": true,
+      "end": 29.889999999994313,
+      "actual": [
+        0.010290000981185057,
+        0.15232363916148817
+      ]
+    },
+    {
+      "start": 45.48000000000962,
+      "holding": false,
+      "goal": [
+        -0.003322536163124501,
+        -0.05560466459909415
+      ],
+      "settled": true,
+      "end": 49.660000000014726,
+      "actual": [
+        -0.004951096644424844,
+        -0.05031482914430102
+      ]
+    }
+  ],
+  "final": {
+    "can_on_tray": true,
+    "post_contacts": [
+      5,
+      5
+    ],
+    "pelvis_xy": [
+      -0.968,
+      -0.062
+    ],
+    "yaw_deg": -14.8,
+    "tray_tilt": 0.95,
+    "obj_tilt": 1.25,
+    "obj_in_tray": [
+      -0.0032,
+      -0.0013,
+      0.0617
+    ],
+    "pelvis_z": 0.775,
+    "tray_z": 0.784
+  },
+  "desk_contacts": [],
+  "sim_time": 71.46000000001486,
+  "decisions": [
+    {
+      "t": 1797495602.153,
+      "fn": "verify_lift",
+      "args": 1,
+      "out": {
+        "touch": [
+          "index",
+          "middle",
+          "pinky",
+          "ring",
+          "thumb"
+        ],
+        "rise_m": 0.09185727379912312,
+        "accepted": true
+      },
+      "gt": {
+        "sim_t": 19.76,
+        "obj": [
+          0.406,
+          -0.273,
+          0.879
+        ],
+        "obj_tilt": 2.0,
+        "palm": [
+          0.384,
+          -0.212,
+          0.882
+        ],
+        "touch": [
+          "index_touch",
+          "middle_touch",
+          "pinky_touch",
+          "ring_touch",
+          "thumb_proximal"
+        ]
+      }
+    },
+    {
+      "t": 1797495624.511,
+      "fn": "policy_handoff",
+      "args": {
+        "source": "cap",
+        "target": "steadytray"
+      },
+      "out": {
+        "handles_verified": true,
+        "post_contacts": [
+          6,
+          6
+        ],
+        "can_on_tray": true,
+        "tray_tilt_deg": 0.21,
+        "can_tilt_deg": 2.68,
+        "desk_clear": true,
+        "controller": "cap",
+        "base_supported": true
+      },
+      "gt": {
+        "sim_t": 62.46,
+        "obj": [
+          0.391,
+          0.016,
+          0.802
+        ],
+        "obj_tilt": 2.7,
+        "palm": [
+          0.309,
+          -0.163,
+          0.826
+        ],
+        "touch": []
+      }
+    }
+  ]
+}

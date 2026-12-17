@@ -1,3 +1,5 @@
+**RoboBRIDGE-X · G1 MuJoCo** — [실행 방법과 실험 결과](eval/realtime/README.md) · [Astra 복구 영상](eval/realtime/recovery/SteadyTray_G1_1x.mp4) · [기본 보행 영상](eval/realtime/walking/SteadyTray_G1_1x.mp4)
+
 <div align="center">
 
 <img src="logo.png" alt="SteadyTray" width="400">

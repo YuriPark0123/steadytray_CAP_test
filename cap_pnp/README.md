@@ -1,5 +1,7 @@
 # G1 + Revo2: Code-as-Policy pick and place (MuJoCo 검증) — 2026-12-16
 
+[골반 고정 없는 전신 보행과 Astra 복구 실험](../eval/realtime/README.md)
+
 과제: 책상 앞에 선 G1이 **오른손 BrainCo Revo2 Touch**로 책상 위 캔(뚜껑에 AprilTag)을 **옆에서 잡아**(위에서 잡기 금지)
 책상 위 트레이에 세워 놓는다. 기존 단일 팔 실험은 아래에 설명한다.
 

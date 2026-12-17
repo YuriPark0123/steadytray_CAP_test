@@ -25,6 +25,13 @@ import grasp_feedback
 PLACE_STANCE = (0.39, -0.04)
 
 
+def base_supported(r):
+    """A floating backend proves support from feet and IMU. Legacy scenes use the weld."""
+    if hasattr(r, "standing_support"):
+        return bool(r.standing_support())
+    return bool(r.d.eq_active[r.weld])
+
+
 class CarryAPI(RobotAPI):
     vision_servo: bool = True      # False: the hand approach uses the simulator's tray pose instead of the camera
 
@@ -292,7 +299,7 @@ class CarryAPI(RobotAPI):
     def adjust_stance(self, dx, dy):
         """Relative motion in the empty-handed CaP phase only. Keep arms beside the body."""
         r = self.robot
-        if (r.mode != "cap" or not r.d.eq_active[r.weld] or self.holding or self.held or
+        if (r.mode != "cap" or not base_supported(r) or self.holding or self.held or
                 getattr(self, "_handle_grip", None) or any(r.post_contacts()) or r.desk_contacts or
                 not np.isfinite([dx, dy]).all() or max(abs(dx),abs(dy)) > .3):
             self.fail("unsafe stance change")
@@ -429,7 +436,7 @@ class CarryAPI(RobotAPI):
                     post_contacts=state["post_contacts"], can_on_tray=state["can_on_tray"],
                     tray_tilt_deg=state["tray_tilt"], can_tilt_deg=state["obj_tilt"],
                     desk_clear=not r.desk_contacts, controller=r.mode,
-                    base_supported=bool(r.d.eq_active[r.weld]))
+                    base_supported=base_supported(r))
 
     def check_handoff(self):
         obs = self.handoff_observation()

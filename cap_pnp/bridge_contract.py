@@ -115,7 +115,8 @@ def observe(api, bridge):
                    and getattr(api, "_stationary_until", -1) >= r.d.time)
     can_ok = (radial <= lim["can_radius_mm"] and can["tilt_deg"] < lim["can_tilt_deg"]
               and height_error < lim["height_error_mm"] and tilt < lim["tray_tilt_deg"])
-    inv = dict(base_supported=bool(r.d.eq_active[r.weld]), desk_clear=not r.desk_contacts,
+    from carry_api import base_supported
+    inv = dict(base_supported=base_supported(r), desk_clear=not r.desk_contacts,
                can_on_tray=bool(can_ok), cap_control=r.mode=="cap")
     return dict(invariants=inv, predicates=dict(aligned=aligned,bilateral=bilateral,settled=settled),
                 xy_error_mm=np.round(xy,2).tolist(), yaw_deg=round(yaw,2), contacts=counts,

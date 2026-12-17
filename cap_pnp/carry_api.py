@@ -232,7 +232,7 @@ class CarryAPI(RobotAPI):
     def go_ready(self):
         r = self.robot
         R = G.side_grasp_frame((0.5, 0.866))
-        q, _, _ = r.ik(HOME_VIA_PALM + np.array([0, 0, 0.05]), R, q0=r.home_q, iters=400)
+        q, _, _ = r.ik(self._shifted(HOME_VIA_PALM + np.array([0, 0, 0.05]), R), R, q0=r.home_q, iters=400)
         r.move_joints(q, 1.0)
         super().go_ready()
 
@@ -241,7 +241,7 @@ class CarryAPI(RobotAPI):
         the right handle (13 cm tall) stands."""
         r = self.robot; R = G.side_grasp_frame((0.5, 0.866))
         q, _, _ = r.ik(np.array([0.20, -0.24, 0.98]), R, q0=r.home_q, iters=400); r.move_joints(q, 1.5)
-        q, _, _ = r.ik(HOME_VIA_PALM + np.array([0, 0, 0.05]), R, q0=r.q_des, iters=400); r.move_joints(q, 1.0)
+        q, _, _ = r.ik(self._shifted(HOME_VIA_PALM + np.array([0, 0, 0.05]), R), R, q0=r.q_des, iters=400); r.move_joints(q, 1.0)
         r.move_joints(r.home_q, 1.5); self._log("go_home", None, None)
 
     def approach(self, name="can", tries=None):

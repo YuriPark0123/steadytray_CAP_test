@@ -33,7 +33,9 @@ T_WRAP, T_SQUEEZE = 0.7, 0.7
 
 
 def offset(radius):
-    return np.array([radius - PRESS, OFFSET_YZ[0], OFFSET_YZ[1]])
+    # CAP_GRASP_UP=<m> (local, hardware): palm this much higher than the object centre (hand y = up for the grasp)
+    up = float(__import__("os").environ.get("CAP_GRASP_UP", "0"))
+    return np.array([radius - PRESS, OFFSET_YZ[0] - up, OFFSET_YZ[1]])
 
 
 def side_grasp_frame(approach_xy, roll_deg=ROLL_DEG):

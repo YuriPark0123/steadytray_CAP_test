@@ -66,11 +66,80 @@ def recover_view(api):
     api.fail("can still missing after bounded search")
 
 
-def approach_open(api, plan):
+def _astra_loop(api, plan, can, stage, rounds, lo, hi, near_backoff):
+    """Closed loop: aim the head (hand held still) -> photo -> Astra -> bounded move -> repeat.
+    Returns True on proceed, False on abort or when the rounds run out. The palm never goes below the desk floor;
+    cumulative offsets stay within [lo, hi] (metres, robot frame)."""
+    import os
+    import astra_vision
+    out = os.environ.get("CAP_SNAP") or os.path.join(os.path.dirname(__file__), "results", "astra_vision")
+    total = np.zeros(3); floor = _desk_floor(can)
+    k0 = getattr(api, "_astra_round", 0)
+    for k in range(1, rounds + 1):
+        api._astra_round = k0 + k
+        astra_vision.aim(api, can)
+        decision, d, reply = astra_vision.review(api, plan, can, k0 + k, out, stage=stage)
+        if decision == "proceed":
+            return True
+        if decision == "abort":
+            return False
+        if decision == "look":
+            astra_vision.look(api, float(reply.get("look_yaw_deg") or 0))
+            continue
+        d = np.clip(total + d, lo, hi) - total
+        d[2] = max(d[2], floor - plan.grasp.pos[2])
+        if not np.any(np.abs(d) > 1e-4):
+            api._log("astra_limit", stage, dict(total_mm=np.round(total * 1000, 1).tolist(), floor=round(floor, 3)))
+            continue
+        total += d
+        plan.grasp.pos = plan.grasp.pos + d
+        plan.lift.pos = plan.lift.pos + d
+        target = Pose(plan.grasp.pos - plan.grasp.R[:, 0] * near_backoff, plan.grasp.R)
+        if not api.move_palm(target, 1.0):
+            err = float(getattr(api.robot, "last_palm_err", None) is not None and np.linalg.norm(api.robot.last_palm_err))
+            api._log("astra_move_missed", stage, dict(err_mm=round(1000 * err, 1)))
+            if err > 0.03:                              # far off: back off and re-detect instead of pressing on
+                return False                            # small misses: the next photo shows the real hand
+    api._log("astra_rounds_exhausted", stage, rounds)
+    return False
+
+
+def _astra_vision_check(api, plan, can):
+    """CAP_ASTRA_VISION: 4 cm before contact. CAP_ASTRA_ROUNDS (default 6) looks, cumulative +-80 mm."""
+    import os
+    return _astra_loop(api, plan, can, "near", int(os.environ.get("CAP_ASTRA_ROUNDS", "6")),
+                       [-0.08] * 3, [0.08] * 3, 0.04)
+
+
+def _desk_floor(can):
+    """Lowest allowed MODEL palm height: can bottom (desk) + CAP_DESK_CLEAR (default 3 cm)."""
+    import os
+    return float(can["pos"][2]) - float(can.get("height", 0.155)) / 2 + float(os.environ.get("CAP_DESK_CLEAR", "0.03"))
+
+
+def _astra_preclose_check(api, plan, can):
+    """CAP_ASTRA_VISION: hand open around the can, before closing (run 6 closed on the tag paper).
+    Up to 4 looks; cumulative z -50..+10 mm, x/y +-15 mm; never below the desk floor."""
+    return _astra_loop(api, plan, can, "preclose", 4, [-0.015, -0.015, -0.05], [0.015, 0.015, 0.01], 0.0)
+
+
+def approach_open(api, plan, can=None):
     """Interrupt before issuing another waypoint. Reverse only the segment actually entered."""
+    import os
     r = api.robot
     api.thumb_blocked = False
-    for phase, target, duration in (("pregrasp", plan.pregrasp, 1.5), ("reach", plan.grasp, 1.2)):
+    phases = [("pregrasp", plan.pregrasp, 1.5)]
+    vision = bool(os.environ.get("CAP_ASTRA_VISION")) and can is not None
+    if vision:
+        phases.append(("near", Pose(plan.grasp.pos - plan.grasp.R[:, 0] * 0.04, plan.grasp.R), 1.0))
+    phases.append(("reach", plan.grasp, 1.2))
+    for phase, target, duration in phases:
+        if phase == "reach":
+            if vision and not _astra_vision_check(api, plan, can):
+                api._log("astra_back_off", None, None)       # back to the pregrasp pose; the caller re-detects
+                api.move_palm(plan.pregrasp, 1.0)
+                return False
+            target = plan.grasp
         start = Pose(*r.palm_pose(r.q_des))
 
         def guard():
@@ -78,7 +147,7 @@ def approach_open(api, plan):
             touch = r.tactile()
             if time.monotonic()-t > .10:
                 api.fail("touch response older than 100 ms")
-            if touch["thumb"] or (phase == "pregrasp" and any(touch.values())):
+            if touch["thumb"] or (phase in ("pregrasp", "near") and any(touch.values())):
                 api.thumb_blocked = phase == "reach" and bool(touch["thumb"])
                 api._log("early_contact", phase, sorted(f for f in touch if touch[f]))
                 raise EarlyContact
@@ -168,7 +237,10 @@ def guarded_pick(api):
     if api.holding or api.held:
         api.fail("cannot pick while holding")
     r = api.robot
-    for attempt in (1, 2):
+    attempts = max(2, int(__import__("os").environ.get("CAP_PICK_ATTEMPTS", "2")))
+    for attempt in range(1, attempts + 1):
+        if hasattr(r, "kin") and hasattr(r, "home_q"):
+            r.kin.home_q = r.home_q.copy()          # undo Astra gaze turns: each attempt starts from the look posture
         api.go_ready()
         can, plan = api.approach("can", with_plan=True)
         api.set_hand("open")
@@ -179,7 +251,14 @@ def guarded_pick(api):
         plan = api.refresh_grasp(can, plan)
         if attempt == 2 and api.thumb_blocked:
             plan = retry_target(api, plan)
-        if approach_open(api, plan):
+        reached = approach_open(api, plan, can)
+        if reached and (__import__("os").environ.get("CAP_ASTRA_VISION") and can is not None
+                        and not _astra_preclose_check(api, plan, can)):
+            api._log("astra_back_off", "preclose", None)
+            api.move_palm(Pose(plan.grasp.pos - plan.grasp.R[:, 0] * 0.05, plan.grasp.R), 1.0)
+            api.move_palm(plan.pregrasp, 1.0)
+            reached = False
+        if reached:
             api.set_hand("pre_grasp")
             if close_supported(api, attempt):
                 if not api.move_palm(plan.lift, 1.2):
@@ -195,6 +274,6 @@ def guarded_pick(api):
             api.set_hand("open")
         if any(r.tactile().values()):
             api.fail("contact persists after retreat")
-        if attempt == 1:
+        if attempt < attempts:
             api._log("retry_grasp", attempt, "redetect")
-    api.fail("could not grasp after two attempts")
+    api.fail(f"could not grasp after {attempts} attempts")

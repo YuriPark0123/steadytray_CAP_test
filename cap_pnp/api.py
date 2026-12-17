@@ -384,6 +384,15 @@ class RobotAPI:
                 # A single dropped frame must not trigger a blind base command.
                 self.robot.step(.06)
                 info = self.detect(name)
+            if info is None and hasattr(self.robot, "look_for_tags") and not getattr(self.robot, "dry_run", True):
+                # do not give up on one view: turn the waist (yaw only) to find the tag, then look again
+                try:
+                    tid = 0 if name == "can" else 1
+                    self._log("search_view", name, dict(waist_offset_deg=self.robot.look_for_tags(ids=(tid,))))
+                    self.go_ready()
+                    info = self.detect(name)
+                except RuntimeError as e:
+                    self._log("search_view", name, str(e)[:200])
             if info is None and name == "can" and getattr(self, "search_walk", False):
                 from field_pick import recover_view
                 info = recover_view(self)
@@ -407,17 +416,22 @@ class RobotAPI:
         self.fail(f"{name} out of reach after bounded approach")
 
     # ------------------------------------------------------------------ motion
+    def _shifted(self, p, R):
+        """Fixed arm waypoints were tuned for the stock palm site; keep the same arm posture when the palm site
+        is moved along the fingers (scene_real.xml)."""
+        return np.asarray(p) + R[:, 2] * getattr(self.robot, "palm_shift", 0.0)
+
     def go_ready(self):
         """Raise the right hand in front of the chest (joint-space, clears the desk edge)."""
         R = G.side_grasp_frame((0.5, 0.866))
-        q, ep, _ = self.robot.ik(READY_PALM, R, q0=self.robot.home_q, iters=400)
+        q, ep, _ = self.robot.ik(self._shifted(READY_PALM, R), R, q0=self.robot.home_q, iters=400)
         self.robot.move_joints(q, 1.5); self._log("go_ready", None, None)
 
     def go_home(self):
         """Back to the ready pose, pull the hand back towards the body (clear of the desk edge), then lower the arm."""
         self.go_ready()
         R = G.side_grasp_frame((0.5, 0.866))
-        q, ep, _ = self.robot.ik(HOME_VIA_PALM, R, q0=self.robot.q_des, iters=400)
+        q, ep, _ = self.robot.ik(self._shifted(HOME_VIA_PALM, R), R, q0=self.robot.q_des, iters=400)
         self.robot.move_joints(q, 1.0)
         self.robot.move_joints(self.robot.home_q, 1.5); self._log("go_home", None, None)
 
@@ -428,8 +442,11 @@ class RobotAPI:
             dist = float(np.linalg.norm(pose.pos - self.robot.palm_pose(self.robot.q_des)[0]))
             duration = max(duration, dist / self.max_speed_holding)
         ep, er = self.robot.move_palm(pose.pos, pose.R, duration, **({"guard": guard} if guard else {}))
-        ok = bool(ep < 0.01)
-        self._log("move_palm", dict(pos=np.round(pose.pos, 3).tolist(), duration=duration), dict(ok=ok, err=round(ep, 4)))
+        ok = bool(ep < float(__import__("os").environ.get("CAP_POSE_TOL", "0.01")))
+        out = dict(ok=ok, err=round(ep, 4))
+        if getattr(self.robot, "last_palm_err", None) is not None:
+            out["err_xyz_mm"] = np.round(np.asarray(self.robot.last_palm_err) * 1000, 1).tolist()
+        self._log("move_palm", dict(pos=np.round(pose.pos, 3).tolist(), duration=duration), out)
         return ok
 
     def move_palm_relative(self, dx=0.0, dy=0.0, dz=0.0, duration=1.0):

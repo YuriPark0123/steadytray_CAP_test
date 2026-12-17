@@ -84,6 +84,25 @@ def field_program(meta):
     return code
 
 
+def retreat(api, robot):
+    """After a failure: open the hand if nothing is held, back off 5 cm along -palm normal, lift 6 cm, pull 8 cm towards the body, then
+    go home, so that disengaging does not drag the arm over the desk or the can."""
+    try:
+        if not getattr(api, "held", None):
+            robot.set_hand([0, 0, 0, 0, 0, 0], 0.6)
+        p, R = robot.palm_pose(robot.q_des)
+        p = p - R[:, 0] * 0.05                       # first away from the object along -palm normal
+        if getattr(robot, "balance_lost", None):
+            return
+        robot.move_palm(p, R, 1.0)
+        robot.move_palm(p + [0, 0, 0.06], R, 1.0)
+        robot.move_palm(p + [-0.08, 0, 0.06], R, 1.2)
+        api.go_home()
+        print("[retreat] done", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[retreat] failed:", e, flush=True)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--iface", help="network interface connected to the robot (e.g. eth0)")
@@ -147,7 +166,37 @@ if __name__ == "__main__":
         try:
             if not args.dry_run:
                 robot.engage()
-            ok, err = cap.execute(code, api)
+            if os.environ.get("CAP_LOOK"):
+                api._log("look_for_tags", None, dict(waist_offset_deg=robot.look_for_tags()))
+            tries = 1 + max(0, int(os.environ.get("CAP_TASK_RETRIES", "0")))
+            for k in range(1, tries + 1):
+                ok, err = cap.execute(code, api)
+                if ok or args.dry_run:
+                    break
+                lost = getattr(robot, "balance_lost", None)
+                if lost:
+                    # the base tilted / the legs stepped: no more arm motion towards the desk. Hold, let the stock
+                    # controller settle, then bring the arm home slowly without the guard and stop.
+                    print(f"[balance] {lost}: holding the arm, no retry", flush=True)
+                    api._log("balance_lost", k, lost)
+                    time.sleep(2.0)
+                    robot._no_balance_check = True
+                    try:
+                        robot.move_joints(robot.home_q, 2.5)
+                    finally:
+                        robot._no_balance_check = False
+                    break
+                retreat(api, robot)
+                if k == tries or getattr(api, "held", None) or getattr(api, "holding", False):
+                    break
+                print(f"[retry] task attempt {k} failed ({err}); re-looking and trying again", flush=True)
+                api._log("task_retry", k, str(err)[:200])
+                time.sleep(1.0)
+                if os.environ.get("CAP_LOOK"):
+                    try:
+                        api._log("look_for_tags", k, dict(waist_offset_deg=robot.look_for_tags()))
+                    except RuntimeError as e:
+                        api._log("look_for_tags", k, str(e)[:200])
         finally:
             if not args.dry_run:
                 robot.disengage()

@@ -86,6 +86,11 @@ class Kin:
         p = self.d.xpos[b] + R @ np.array([PALM_F, SIGN[side] * PALM_N, 0.0])
         return self.RLW @ p, self.RLW @ R
 
+    def elbow_z(self, side, q):
+        """Height of the elbow joint in the same gravity-aligned frame as palm()."""
+        self._fk(q)
+        return float(self.RLW[2] @ self.d.xpos[self.elbow[side]])
+
     def hand_points(self, side, q, thumb=True):
         """Points on the hand/forearm used for table-clearance checks (L)."""
         self._fk(q)
@@ -105,13 +110,17 @@ class Kin:
         return self.d.site_xpos[self.cam].copy(), Rs @ np.array([[0, 0, 1.0], [-1, 0, 0], [0, -1, 0]])
 
     # ------------------------------------------------------------------ IK
-    def ik(self, side, p_L, R_L, q0, rest=None, iters=120, rot_w=0.3):
+    def ik(self, side, p_L, R_L, q0, rest=None, iters=120, rot_w=0.3, *, lock_wrist_roll=False):
         """Damped least squares for one arm (7 joints, waist fixed). Returns q(29), pos err [m], rot err [rad]."""
         m, d = self.m, self.d
         idx = ARM[side]
         q = np.array(q0, float)
         pW = self.RLW.T @ np.asarray(p_L, float); RW = self.RLW.T @ R_L
         rest = q[idx].copy() if rest is None else np.asarray(rest, float)
+        if lock_wrist_roll:
+            # The G1's fourth arm joint is the elbow, the fifth is wrist roll.
+            # Remove the latter from both the task and posture corrections.
+            idx, rest = np.delete(idx, 4), np.delete(rest, 4)
         b = self.wrist[side]; off = np.array([PALM_F, SIGN[side] * PALM_N, 0.0])
 
         def err():
@@ -119,25 +128,32 @@ class Kin:
             mujoco.mj_kinematics(m, d); mujoco.mj_comPos(m, d)
             R = d.xmat[b].reshape(3, 3); p = d.xpos[b] + R @ off
             ep = pW - p
-            er = 0.5 * (np.cross(R[:, 0], RW[:, 0]) + np.cross(R[:, 1], RW[:, 1]) + np.cross(R[:, 2], RW[:, 2]))
-            c = (np.trace(R.T @ RW) - 1) / 2                   # exact angle for large errors
+            M = RW @ R.T                                        # sum_i r_i x d_i = vee(M - M^T)  (3 np.cross were half the IK time)
+            er = 0.5 * np.array([M[2, 1] - M[1, 2], M[0, 2] - M[2, 0], M[1, 0] - M[0, 1]])
+            c = (M[0, 0] + M[1, 1] + M[2, 2] - 1) / 2          # exact angle for large errors
             ang = float(np.arccos(np.clip(c, -1, 1)))
             n = np.linalg.norm(er)
             if n > 1e-9:
                 er = er / n * ang
             return p, ep, er, ang
 
-        for _ in range(iters):
+        e_ref = None
+        for it in range(iters):
             p, ep, er, ang = err()
             if np.linalg.norm(ep) < 3e-4 and ang < 3e-3:
                 break
+            if it % 40 == 0:                                    # stuck out of reach: stop instead of grinding through all iterations
+                e_now = float(np.linalg.norm(ep)) + 0.1 * ang
+                if e_ref is not None and e_ref - e_now < max(0.05 * e_ref, 2e-4):
+                    break
+                e_ref = e_now
             mujoco.mj_jac(m, d, self._jp, self._jr, p, b)
             J = np.vstack([self._jp[:, idx], rot_w * self._jr[:, idx]])
             e = np.r_[np.clip(ep, -0.05, 0.05), rot_w * np.clip(er, -0.3, 0.3)]
             lam = 1e-4 + 0.02 * float(e @ e)
             A = J @ J.T + lam * np.eye(6)
             dq = J.T @ np.linalg.solve(A, e)
-            N = np.eye(7) - J.T @ np.linalg.solve(A, J)
+            N = np.eye(len(idx)) - J.T @ np.linalg.solve(A, J)
             dq += N @ (0.08 * (rest - q[idx]))
             q[idx] = np.clip(q[idx] + np.clip(dq, -0.15, 0.15), self.lo[idx], self.hi[idx])
         p, ep, er, ang = err()

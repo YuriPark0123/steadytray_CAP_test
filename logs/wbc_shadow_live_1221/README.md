@@ -34,3 +34,23 @@
 - `rt/lowcmd` 명령값(목표각, kp/kd, 토크), IMU 가속도, 모터 온도·전압이 없다.
 - 무부하 정지 상태만 담고 있다. 트레이 하중, 전환, 보행 구간은 없다.
 - 시각은 수신 PC의 `time.monotonic()`이다.
+
+## 추가 기록: `shadow_20261221_224741_pitch65.npz` (`check_standing.sh`)
+
+`f0fd4f9`의 `observe.py`를 수정 없이 사용했다. `bash wbc_shadow/check_standing.sh eth0`으로 받았고, MuJoCo 3.2.6 환경(`SHADOW_PYTHON=~/miniforge3/envs/g1_deploy/bin/python`)에서 실행했다. 무부하 기립·정지 상태(무릎 약 0.63 rad, 허리 yaw 0)이며 `--pitch-fraction 0.65`를 적용했다.
+
+| 항목 | 값 |
+|---|---|
+| 샘플 / 진단값 | 9,801 / 9,801 |
+| 같은 tick 샘플 | 365 |
+| 놓친 tick / `tick_coverage` | 563 / 94.4% |
+| 최대 간격 / 4 ms 초과 | 3.4 ms / 0 |
+| 발 수직력 중앙값 L / R | 181.0 / 188.5 N (합계 370.2 N, 왼발 49.0%) |
+| 골반 변위 최대 (전후 / 좌우) | 1.4 / 1.0 mm |
+| 발목 절대 차이 중앙값 L / R | 1.09 / 1.13 Nm |
+| 발목 절대 차이 최대 L / R | 4.31 / 3.89 Nm |
+| 발목 가상 토크 최대 | 5.4 Nm |
+
+지지 불확실, 변위 경고, QP 실패, 토크 한계, 패킷 거부는 0건이다.
+
+`recorded with incomplete or suspect telemetry`로 종료한 원인은 `tick_coverage` 94.4%가 기준 95%에 못 미친 것 하나다. 놓친 tick은 10초 동안 초당 10~97개로 고르게 분포하고 대부분 1개 건너뜀(514회)이다. 녹화 중 같은 Jetson에서 다른 테스트 프로세스가 CPU 한 코어를 약 91% 사용하고 있었다. DDS 수신기는 최신 표본 하나만 남기므로 수신 루프가 1 kHz에 간신히 맞는 상태에서 CPU 경합이 손실로 이어진 것으로 본다. 같은 코드 경로의 `222043`(부하 적음)은 97.8%였다.

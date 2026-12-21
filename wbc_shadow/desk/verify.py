@@ -10,6 +10,7 @@ import numpy as np
 from .. import observe
 from ..guard import Guard
 from ..check_handoff import check
+from .load_check import concurrent_check
 
 ROOT = Path(__file__).resolve().parent
 
@@ -94,6 +95,14 @@ def paced_guard(path, libpath):
                 worst_cpu_us=round(float(cpu[worst]), 1))
 
 
+def verify_field(before, old):
+    ref = json.loads((ROOT.parent / 'guard_replay.json').read_text())
+    if (before != ref[0] or old['accepted_prefix'] != 40 or old.get('time_s') != 1.1932
+            or old.get('stop') != ref[1]['stop'] or old.get('authorized') is not False):
+        raise RuntimeError("field guard regression")
+    np.testing.assert_allclose(old['metrics'], ref[1]['metrics'], atol=1e-6, rtol=0, equal_nan=False)
+
+
 def main(libpath):
     with np.load(ROOT / 'reference.npz', allow_pickle=False) as f:
         x, mm, lag = f['inputs'], float(f['mm']), int(f['lag'])
@@ -103,8 +112,7 @@ def main(libpath):
     field = ROOT.parents[1] / "logs/1221_195216"
     before = check(field / "steady_preflight.npz", library=libpath)
     old = check(field / "steady_transition.npz", library=libpath)
-    if before['accepted_prefix'] != 32 or old['accepted_prefix'] != 40 or '발목 WBC' not in old['stop']:
-        raise RuntimeError("field guard regression")
+    verify_field(before, old)
     guard = guard_timing(field / 'steady_preflight.npz', libpath)
     run(libpath, x, mm, False)
     stats = run(libpath, x, mm, True)
@@ -113,7 +121,13 @@ def main(libpath):
     wake, cost, err = stats.T
     delay = cost+wake
     paced = paced_guard(field / 'steady_preflight.npz', libpath)
-    report = dict(version=2, deploy_status=os.getenv('DESK_DEPLOY_STATUS', 'unknown'),
+    try:
+        load = concurrent_check(field / 'steady_preflight.npz', libpath)
+    except Exception as exc:
+        print(f"Policy load check failed: {exc}", file=sys.stderr)
+        load = dict(load_status='failed_' + type(exc).__name__)
+    report = dict(version=3, deploy_status=os.getenv('DESK_DEPLOY_STATUS', 'unknown'),
+                  abi=observe.mj.mj_version(), field_ankle_Nm=round(old['metrics'][7], 4), **load,
                   bench_env=Path(sys.executable).parent.parent.name, guard_n=len(guard),
                   **paced, deploy_env=os.getenv('DESK_DEPLOY_ENV', 'unknown'),
                   guard_p99_us=round(float(np.percentile(guard,99)),1),
@@ -130,6 +144,8 @@ def main(libpath):
                   missed=int(np.sum(delay >= 2000)), error_Nm=float(max(err.max(),spin[:,2].max())),
                   authorized=False)
     print("DESK_CHECK", json.dumps(report, separators=(',', ':')))
+    if load['load_status'].startswith('failed_') or load['load_status']=='action_mismatch':
+        raise SystemExit(2)
 
 
 if __name__ == '__main__':

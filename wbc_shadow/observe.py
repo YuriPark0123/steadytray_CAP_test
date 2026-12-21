@@ -18,19 +18,37 @@ LABELS=['projection','invalid input','support uncertain','infeasible QP','effort
 PAYLOAD=1.342
 
 
+def check_abi(lib, *, replay):
+    expected = {'3.2.6': 326, '4.1.0': 4001000}.get(mj.__version__)
+    if not expected or (not replay and mj.__version__ != '3.2.6'):
+        raise ValueError('Unsupported MuJoCo version for this mode')
+    try:
+        version = lib.observer_mj_version
+    except AttributeError as exc:
+        raise ValueError('Observer is outdated, rebuild with matching MuJoCo') from exc
+    version.argtypes = []
+    version.restype = C.c_int
+    if version() != expected or mj.mj_version() != expected or mj.mj_versionString() != mj.__version__:
+        raise ValueError('MuJoCo ABI mismatch')
+    if replay and not hasattr(lib, 'replay_desk'):
+        raise ValueError('Expected an offline replay library')
+
+
 class Observer:
     def __init__(self,payload,pitch_fraction=0.,reserve=False,*,library=None):
+        self.lib=C.CDLL(str(library or HERE/'observer.so'))
+        check_abi(self.lib, replay=library is not None)
         self.m=mj.MjModel.from_xml_path(str(HERE/'model.xml'))
         self.d=mj.MjData(self.m)
         with np.load(HERE/'config.npz',allow_pickle=False) as f:
-            if str(f['version'])!=mj.__version__:
-                raise ValueError('MuJoCo version mismatch')
+            # Config stores our numeric arrays, never mjModel or mjData.
+            if str(f['version'])!='3.2.6':
+                raise ValueError('Unexpected reference configuration')
             blob=f['config'].tobytes()
             self.joints=f['joints']
         if len(self.joints)!=29 or [self.m.joint(str(s)).qposadr[0] for s in self.joints]!=[
                 j+7+11*(j>=22) for j in range(29)]:
             raise ValueError('unexpected joint order')
-        self.lib=C.CDLL(str(library or HERE/'observer.so'))
         buf=np.ctypeslib.ndpointer(dtype=np.float64,ndim=1,flags='C_CONTIGUOUS')
         self.lib.create.argtypes=[C.c_void_p,C.c_void_p,C.c_char_p,C.c_size_t]
         self.lib.create.restype=C.c_void_p

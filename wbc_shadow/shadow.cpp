@@ -19,7 +19,13 @@ struct Observer {
         c(cfg),d(data),e(model,data,c){}
 };
 
+// Reject mixed headers/runtime before Python hands us any native pointers.
+extern "C" int observer_mj_version(){
+    return mj_version()==mjVERSION_HEADER && sizeof(mjtNum)==sizeof(double) ? mjVERSION_HEADER : 0;
+}
+
 extern "C" Observer *create(const mjModel *m,mjData *d,const void *blob,size_t length){
+    if(!observer_mj_version()) return nullptr;
     if(!m || !d || m->nv!=NV || m->nq!=72 || length!=sizeof(Config)) return nullptr;
     Config c;
     memcpy(&c,blob,sizeof(c));

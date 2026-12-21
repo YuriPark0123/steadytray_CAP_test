@@ -2,10 +2,13 @@
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 import numpy as np
 import mujoco as mj
-from .verify import ROOT, run
+from .verify import ROOT, run, verify_field
+from .load_check import concurrent_check, inputs
+from ..observe import check_abi
 from ..check_handoff import check
 
 
@@ -22,6 +25,43 @@ class DeskTests(unittest.TestCase):
                         '-DDESK_REPLAY', '-fPIC', '-shared', str(ROOT.parent/'shadow.cpp'),
                         '-I'+str(folder/'include'), *map(str,folder.glob('libmujoco.so.*')),
                         '-Wl,-rpath,'+str(folder), '-o', str(cls.lib)], check=True)
+
+    def test_native_version_before_pointers(self):
+        lib = Mock()
+        lib.observer_mj_version.return_value = 0
+        with self.assertRaisesRegex(ValueError, 'ABI mismatch'):
+            check_abi(lib, replay=True)
+        with self.assertRaisesRegex(ValueError, 'outdated'):
+            check_abi(object(), replay=True)
+        lib.observer_mj_version.return_value = mj.mj_version()
+        del lib.replay_desk
+        with self.assertRaisesRegex(ValueError, 'offline replay'):
+            check_abi(lib, replay=True)
+        with patch.object(mj, '__version__', '4.1.0'):
+            with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                check_abi(lib, replay=False)
+
+    def test_reject_changed_veto_time_or_value(self):
+        field = ROOT.parents[1] / 'logs/1221_195216'
+        before = check(field/'steady_preflight.npz', library=self.lib)
+        old = check(field/'steady_transition.npz', library=self.lib)
+        verify_field(before, old)
+        with self.assertRaises(RuntimeError):
+            verify_field(before, dict(old, time_s=1.2))
+        old['metrics'][7] += .001
+        with self.assertRaises(AssertionError):
+            verify_field(before, old)
+
+    def test_policy_history_and_unknown_weights(self):
+        source = ROOT.parents[1] / 'logs/1221_195216/steady_preflight.npz'
+        with np.load(source, allow_pickle=False) as f:
+            enc, obs, target = inputs(f)
+            self.assertEqual((enc.shape, obs.shape, target.shape), ((32,1,103), (1,480), (29,)))
+            np.testing.assert_array_equal(enc[-1,0,-7:], f['object_obs'][-1].astype(np.float32))
+            with self.assertRaises(ValueError):
+                inputs({'frame': f['frame'][::-1]})
+        with patch.dict('os.environ', DESK_POLICY=str(source)):
+            self.assertEqual(concurrent_check(source, self.lib)['load_status'], 'policy_hash_mismatch')
 
     def test_matches_simulation(self):
         t = run(self.lib, self.x, self.mm, False)

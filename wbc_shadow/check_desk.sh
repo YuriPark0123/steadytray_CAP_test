@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 deploy="$HOME/miniforge3/envs/g1_deploy_real/bin/python"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+unset PYTHONPATH PYTHONHOME
+export PYTHONNOUSERSITE=1
+export DESK_POLICY="${DESK_POLICY:-$HOME/workspace/shy/SteadyTray/steadytray/exported/policy_9999.pt}"
 # Report why the deployment interpreter was skipped. Never install packages
 # or mix two environments in the same process.
 probe(){
@@ -17,7 +20,7 @@ except ModuleNotFoundError as exc:
 except Exception as exc:
     print("import_" + type(exc).__name__)
 else:
-    print("ok" if mujoco.__version__ == "3.2.6" else "mujoco_" + mujoco.__version__)
+    print("ok" if mujoco.__version__ in ("3.2.6", "4.1.0") else "mujoco_" + mujoco.__version__)
 PYTHON
 }
 deploy_status=$(probe "$deploy") || deploy_status=python_failed
@@ -37,19 +40,23 @@ else
     status=$(probe "$py") || status=python_failed
 fi
 if [[ $status != ok ]]; then
-    echo "DESK_CHECK v2 deploy=$deploy_status selected=$status" >&2
+    echo "DESK_CHECK v3 deploy=$deploy_status selected=$status" >&2
     exit 2
 fi
 trap 'echo "DESK_CHECK failed line=$LINENO python=$py" >&2' ERR
-mj=$("$py" - <<'PY'
+lib=$("$py" - <<'PY'
 import mujoco, pathlib
-if mujoco.__version__ != '3.2.6':
-    raise SystemExit("expected MuJoCo 3.2.6, found "+mujoco.__version__)
-print(pathlib.Path(mujoco.__file__).parent)
+root = pathlib.Path(mujoco.__file__).parent
+if (mujoco.__version__ not in ('3.2.6', '4.1.0') or
+        not (root/'include/mujoco/mujoco.h').is_file() or
+        not (root/('libmujoco.so.' + mujoco.__version__)).is_file()):
+    raise SystemExit("missing or incompatible MuJoCo headers/library in "+str(root))
+print(root/('libmujoco.so.' + mujoco.__version__))
 PY
 )
+mj=$(dirname "$lib")
 work=$(mktemp -d)
 trap 'if [[ -f "$work/bench.so" ]]; then unlink "$work/bench.so"; fi; rmdir "$work"' EXIT
 g++ -O3 -std=c++17 -pthread -Wall -Wextra -Werror -DDESK_REPLAY -fPIC -shared wbc_shadow/shadow.cpp \
-    -I"$mj/include" "$mj"/libmujoco.so.* -Wl,-rpath,"$mj" -o "$work/bench.so"
+    -I"$mj/include" "$lib" -Wl,-rpath,"$mj" -o "$work/bench.so"
 "$py" -m wbc_shadow.desk.verify "$work/bench.so"

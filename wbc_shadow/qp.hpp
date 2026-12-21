@@ -172,7 +172,13 @@ struct WBC {
         double estimated=9.81*(m->body_mass[c.tray]+m->body_mass[c.obj])*ease((t-.15)/.65);
         const auto center=d->xpos+3*c.tray;
         double hand_dz=0.;
+#if mjVERSION_HEADER == 326
         mj_fullM(m,M,d->qM);
+#elif mjVERSION_HEADER == 4001000 && defined(DESK_REPLAY)
+        mj_fullM(m,d,M);
+#else
+#error Unsupported MuJoCo version for this build
+#endif
         mj_jacSubtreeCom(m,d,*C,c.pelvis);
         for(int i=0;i<2;i++){
             auto p=d->xpos+3*c.feet[i];

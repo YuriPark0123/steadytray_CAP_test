@@ -100,6 +100,97 @@ class ElbowLiftTest(unittest.TestCase):
             self.assertGreater(Rt[2, 0], Rf[2, 0])                    # palm forward axis tips up: far side up
             np.testing.assert_allclose(t.kin.palm(s, tipped[-1])[0], t.kin.palm(s, flat[-1])[0], atol=.03)
 
+    def test_saved_pose_retargets_grasp_without_replaying_legs_or_waist(self):
+        t = self.t
+        nominal = t.plan_steady_pose(self.q)[0][-1]
+        saved = nominal.copy()
+        saved[[15, 22]] -= .02
+        t.st_saved_arms = saved[15:]
+        way, info = t.plan_steady_pose(self.q)
+        self.assertGreater(info["saved_steps"], 0)
+        self.assertLess(np.linalg.norm(way[-1] - saved), np.linalg.norm(nominal - saved))
+        def spacing(q):
+            return np.linalg.norm(t.kin.palm("left", q)[0] - t.kin.palm("right", q)[0])
+        for q in way[-info["saved_steps"]:]:
+            np.testing.assert_array_equal(q[:15], nominal[:15])
+            self.assertAlmostEqual(spacing(q), spacing(nominal), delta=.002)
+        t.st_saved_arms = saved[15:] + .4
+        way, info = t.plan_steady_pose(self.q)
+        self.assertEqual(info["saved_steps"], 0)
+        np.testing.assert_allclose(way[-1], nominal)
+
+    def test_handoff_adjustment_preserves_grasp_and_leaves_legs_and_waist_unchanged(self):
+        t = self.t
+        q = t.plan_steady_pose(self.q)[0][-1]
+        t.rb.q_des = t.rb.q = q.copy()
+        t.st_policy = SimpleNamespace(default0=np.zeros(29))
+        invalid = np.arange(29) == 16
+        target = q.copy()
+        target[16] = 4.
+        end = t.plan_handoff_adjustment(invalid, target)
+        self.assertIsNotNone(end)
+        self.assertLess(end[16], q[16])
+        self.assertLessEqual(np.max(np.abs(end - q)), np.radians(1.5) + 1e-9)
+        np.testing.assert_array_equal(end[:15], q[:15])
+        np.testing.assert_array_equal(end[22:], q[22:])
+        for side in B.ARM:
+            pos, rot = t.kin.palm(side, q)
+            for sample in np.linspace(q, end, 31):
+                p, r = t.kin.palm(side, sample)
+                self.assertLess(np.linalg.norm(p - pos), .0005)
+                self.assertLess(np.linalg.norm(r - rot), .003)
+        self.assertIsNone(t.plan_handoff_adjustment(invalid, -target))
+        self.assertIsNone(t.plan_handoff_adjustment(np.arange(29) == 4, target))
+        with patch.object(t, "body_gap", return_value=0.):
+            self.assertIsNone(t.plan_handoff_adjustment(invalid, target))
+
+    def test_interrupted_adjustment_retraces_prefix_before_lowering(self):
+        import steady_handoff as H
+        t = self.t
+        t.a.steadytray = True
+        t.cam = None
+        t.a.st_back_ly = "negative"
+        t.rb.I = np.zeros(29)
+        t.rb.gyro = np.zeros(3)
+        t.st_policy = SimpleNamespace(default0=np.zeros(29))
+        paths = []
+
+        def move(way, history=None, on_tick=None, **kw):
+            paths.append(way)
+            if on_tick is None:
+                self.follow(way, history)
+                return
+            on_tick()
+            midpoint = (t.rb.q_des + way[-1]) / 2
+            self.follow([midpoint], history)
+            on_tick()
+            self.fail("cancel was ignored")
+
+        def prepare(controller, upper, on_switch):
+            calls = []
+            def cancel():
+                calls.append(1)
+                if len(calls) == 2:
+                    raise KeyboardInterrupt
+            target = t.rb.q_des.copy()
+            target[16] = 4.
+            controller.adjust_pose(np.arange(29) == 16, target, cancel)
+
+        t.run_path = move
+        with patch.object(H.Handoff, "run", prepare), self.assertRaises(KeyboardInterrupt):
+            t.steady_pose(self.S, self.grips)
+        self.assertEqual(len(paths), 3)
+        np.testing.assert_array_equal(paths[2][0], paths[0][-1])
+        np.testing.assert_array_equal(t.rb.q_des, self.q)
+
+    def test_declined_handoff_lowers_and_reports_incomplete(self):
+        self.t.a.steadytray = True
+        self.t.run_path = self.follow
+        self.t.start_steadytray = Mock(return_value=None)
+        with self.assertRaisesRegex(B.Abort, "정책 전환 미완료"):
+            self.t.steady_pose(self.S, self.grips)
+        np.testing.assert_array_equal(self.t.rb.q_des, self.q)
+
     def test_unreachable_target_blocks_grip_boost_and_motion(self):
         with patch.object(B, 'BODY_MIN', 1.0), self.assertRaises(B.Abort):
             self.t.steady_pose(self.S, self.grips)

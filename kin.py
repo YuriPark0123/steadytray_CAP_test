@@ -7,6 +7,7 @@ Hand frame (both hands, real mounting measured 2026-12-17): fingers = +x of wris
 palm normal = +y (right hand) / -y (left hand).  Palm centre = wrist + PALM_F * f + PALM_N * n.
 """
 import os
+import threading
 import numpy as np
 import mujoco
 
@@ -62,7 +63,7 @@ class Kin:
         m.body_mass[b] = m0 + LEFT_HAND_MASS
         mujoco.mj_setConst(m, mujoco.MjData(m))
         self.d = mujoco.MjData(m)                           # planning thread
-        self.gd = mujoco.MjData(m)                          # control thread (gravity)
+        self._gravity_data = threading.local()              # arm_sdk and handoff can overlap
         self.cam = m.site("d435_camera_frame").id
         self.elbow = {s: m.body(f"{s}_elbow_link").id for s in ("left", "right")}
         lo, hi = m.jnt_range[:29].T
@@ -161,7 +162,9 @@ class Kin:
 
     # ------------------------------------------------------------------ gravity (control thread)
     def gravity(self, q):
-        gd = self.gd
+        gd = getattr(self._gravity_data, "data", None)
+        if gd is None:
+            gd = self._gravity_data.data = mujoco.MjData(self.m)
         gd.qpos[:29] = q; gd.qvel[:] = 0.0
         mujoco.mj_forward(self.m, gd)
         return gd.qfrc_bias[:29].copy()

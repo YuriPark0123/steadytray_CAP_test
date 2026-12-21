@@ -1,6 +1,6 @@
 #!/home/unitree/miniforge3/envs/g1_deploy_real/bin/python
 """G1 + Revo2: 보라색 라벨 병(뚜껑 태그 ID0)을 오른손으로 집어 트레이(태그 ID1) 가운데에 놓고,
-양손으로 손잡이를 잡아 SteadyTray 시작 자세까지 들어 올린다. 정책은 실행하지 않는다.
+양손으로 손잡이를 잡아 SteadyTray 시작 자세까지 들어 올린다. --steadytray로 전신 정책에 인계할 수 있다.
 
   ./bottle_to_tray.py                # 실기 구동 (3초 카운트다운 후 움직임)
   ./bottle_to_tray.py --step         # 단계마다 Enter를 눌러야 진행
@@ -10,6 +10,8 @@
   ./bottle_to_tray.py --handles-only --no-walk --keep-grip # 양손 파지 유지, 태그 0과 1 확인
   ./bottle_to_tray.py --plan --handles-only --auto-approach --keep-grip # 자동 접근과 파지 유지 경로 계산
   ./bottle_to_tray.py --no-lift      # 손잡이 잡기까지만
+  ./bottle_to_tray.py --st-from-grasp --no-walk # 책상 위 파지 후 별도 들기 없이 전신 정책으로 인계
+  ./bottle_to_tray.py --st-from-grasp --no-walk --st-preview # 실제 파지 후 정책 출력만 검사하고 회수
 
 정지: Ctrl-C  -> 복귀 시도. 들기 중 복귀 불가 시 트레이 지지 안내를 따른다.
 전제: 로봇이 서 있을 것(시작할 때 FSM 501로 자동 전환, --fsm 으로 변경), 머리 D435i, Revo2 오른손 ttyUSB0(0x7F) / 왼손 ttyUSB1(0x7E).
@@ -27,6 +29,7 @@ import mujoco
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tray_lift
+import steady_pose as carry_pose
 from kin import Kin, ARM, SIGN, UPPER, PALM_F, PALM_N, TIP_F, INDEX_TOP, HALF_SPAN, hand_axes, wrist_R, rot_between
 
 # ----------------------------------------------------------------------------- task parameters (metres, degrees)
@@ -122,6 +125,8 @@ H_OPEN = [0, 1000, 0, 0, 0, 0]             # fingers straight, thumb swung in fr
 HANDLE_THUMB = 140  # partial flex, leaving room for the post
 H_HANDLE = [HANDLE_THUMB, 1000, 0, 0, 0, 0]
 H_FLAT = [0, 0, 0, 0, 0, 0]                # fingers straight, thumb beside the palm (pointing up)
+# Repeated at connection in runs 1221_165309 and 1221_192639. Never a release target.
+REVO_START = np.array([400, 400, 50, 50, 50, 50])
 
 
 def grasp_height(pitch_deg):
@@ -130,6 +135,10 @@ def grasp_height(pitch_deg):
     15 deg -> 7.2 cm, 8 deg -> 6.4 cm, 5 deg -> 6.0 cm. Flatter = lower grasp, but the arm reaches less far."""
     a = np.radians(pitch_deg)
     return 0.011 + 0.042 * np.cos(a) + 0.080 * np.sin(a)
+
+
+class HandedOff(BaseException):
+    """The SteadyTray policy took the robot over (and has stopped): no arm_sdk clean-up may run afterwards."""
 
 
 class Abort(RuntimeError):
@@ -182,7 +191,10 @@ LOGF = None
 
 
 def log(*a):
-    print(time.strftime("[%H:%M:%S]"), *a, flush=True)
+    try:
+        print(time.strftime("[%H:%M:%S]"), *a, flush=True)
+    except OSError:
+        pass  # A closed terminal must not interrupt the stop sequence.
     if LOGF is not None:
         try:
             print(time.strftime("[%H:%M:%S]"), *a, file=LOGF, flush=True)
@@ -202,6 +214,7 @@ class Robot:
         from unitree_sdk2py.core.channel import ChannelSubscriber, ChannelFactoryInitialize
         from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
         self.kin, self.live = kin, live
+        self.select_count = 0
         self.q = np.zeros(29); self.dq = np.zeros(29); self.quat = np.array([1.0, 0, 0, 0]); self.t_state = 0.0
         self._have = threading.Event()
         ChannelFactoryInitialize(0, iface)
@@ -228,6 +241,13 @@ class Robot:
         for i in range(29):
             self.q[i] = msg.motor_state[i].q; self.dq[i] = msg.motor_state[i].dq
         self.quat = np.array(msg.imu_state.quaternion, float)
+        self.gyro = np.array(msg.imu_state.gyroscope, float)     # SteadyTray handoff observation
+        self.remote = bytes(msg.wireless_remote)
+        if len(self.remote) >= 4 and self.remote[2] & 8:
+            self.select_count += 1  # preserve brief SELECT presses between policy polls
+        # Publish one complete LowState for inference. q and dq are mutated by the next callback.
+        tau_est = np.fromiter((m.tau_est for m in msg.motor_state[:29]), float, count=29)
+        self.st_sample = (self.q.copy(), self.dq.copy(), self.quat, self.gyro, self.remote, tau_est)
         self.t_state = time.monotonic(); self._have.set()
 
     def legs_quiet_for(self):
@@ -423,11 +443,11 @@ class Hands:
             self._call(lambda: c.set_finger_positions_and_speeds(sid, [int(v) for v in pos], [int(speed)] * 6))
             self.squeezing.discard(side)                            # a position command ends the current squeeze
 
-    def get(self, side):
+    def get(self, side, *, timeout=3.0):
         if not self.live:
             return np.asarray(self.cmd.get(side, np.zeros(6)), float)
         c, sid = self.dev[side]
-        return np.asarray(list(self._call(lambda: c.get_finger_positions(sid))), float)
+        return np.asarray(list(self._call(lambda: c.get_finger_positions(sid), timeout)), float)
 
     def shape(self, sides, pos, seconds=0.8):
         for s in sides:
@@ -1154,7 +1174,8 @@ class Task:
         LOGF = open(os.path.join(self.out, "run.log"), "a")
         log("실행 옵션:", " ".join(sys.argv[1:]) or "(없음)")
         self.kin = Kin()
-        self.rb = Robot(args.iface, self.kin, self.live, defer_commands=getattr(args, "keep_grip", False))
+        checked_start = getattr(args, "keep_grip", False) or self.from_grasp
+        self.rb = Robot(args.iface, self.kin, self.live, defer_commands=checked_start)
         time.sleep(0.3)
         self.ensure_fsm(args.fsm)
         self.kin.set_up(self.rb.up_W())
@@ -1164,7 +1185,10 @@ class Task:
             self.rb.close()
             raise
         try:
-            self.cam = Camera(stereo=getattr(args, "keep_grip", False))
+            if self.from_grasp and self.live:
+                # At connection only, cmd still contains the initial get_finger_positions reads.
+                self.check_start_hands(initial=self.hands.cmd)
+            self.cam = Camera(stereo=checked_start)
         except (Abort, KeyboardInterrupt):
             self.rb.close()
             self.hands.stop()
@@ -1198,12 +1222,12 @@ class Task:
                 return -1
         cur = read()
         log(f"로봇 모드 FSM {cur}")
-        if getattr(self.a, "keep_grip", False) and cur != 501:
+        if (getattr(self.a, "keep_grip", False) or self.from_grasp) and cur != 501:
             if not self.live:
                 log("  계획 모드 · 현재 기립 모드 501 미확인, 실기 인수 불가 (자동 전환 안 함)")
                 return
             self.rb.close()
-            raise Abort(f"파지 유지 시험은 기립 모드 501에서만 가능 (현재 {cur}) · 자동 전환 안 함")
+            raise Abort(f"이 모드는 기립 모드 501에서만 가능 (현재 {cur}) · 자동 전환 안 함")
         if cur == target or target <= 0:
             return
         if not self.live:
@@ -1261,6 +1285,8 @@ class Task:
     def legs_still(self, hold=1.0, give_up=10.0):
         t0 = time.monotonic(); t_q = None
         while True:
+            if time.monotonic() - self.rb.t_state > .3:
+                raise Abort("다리 정지 확인 중 관절 상태 수신 300 ms 초과")
             if np.max(np.abs(self.rb.dq[:12])) < 0.3:
                 t_q = t_q or time.monotonic()
                 if time.monotonic() - t_q > hold:
@@ -1271,27 +1297,107 @@ class Task:
                 return False
             time.sleep(0.02)
 
-    def walk_pulse(self, v, duration):
-        """One bounded walking command, followed by a fresh scene with the legs at rest."""
-        code = self.loco.SetVelocity(*v, duration)
-        if code not in (0, None):
-            raise Abort(f"걷기 명령 거부됨 (응답 코드 {code}, FSM 확인)")
+    def _walk_mode(self):
+        from unitree_sdk2py.rpc.internal import RPC_ERR_CLIENT_API_TIMEOUT
         try:
-            time.sleep(duration + 0.2)
-        finally:
+            code, mode = self.loco.GetFsmId()
+        except Exception as ex:
+            raise Abort(f"보행 모드 조회 실패 ({ex})") from ex
+        if code == RPC_ERR_CLIENT_API_TIMEOUT:
+            raise Abort(f"보행 모드 조회 응답 시간 초과 ({code})")
+        if code != 0 or mode is None or (self.a.fsm > 0 and mode != self.a.fsm):
+            raise Abort(f"보행 모드 확인 실패 (응답 {code}, FSM {mode})")
+        if time.monotonic() - self.rb.t_state > .3:
+            raise Abort("보행 전후 관절 상태 수신 300 ms 초과")
+        return mode
+
+    def _walk_command(self, v, duration, *, guarded=False):
+        """Issue at most one nonzero request. A lost reply does not imply a lost step."""
+        from unitree_sdk2py.rpc.internal import RPC_ERR_CLIENT_API_TIMEOUT
+        if getattr(self, "walk_timeout", False):
+            raise Abort("이전 걷기 응답 시간 초과 · 이번 실행에서 추가 보행 보류")
+        mode = self._walk_mode()
+        start = time.monotonic()
+        try:
             try:
-                self.loco.StopMove()
+                code = self.loco.SetVelocity(*v, duration)
             except Exception as ex:
-                raise Abort(f"걷기 정지 명령 실패: {ex}") from ex
+                raise Abort(f"걷기 명령 응답 미확인 ({ex}) · 이동 여부 불명") from ex
+            if code == RPC_ERR_CLIENT_API_TIMEOUT:
+                self.walk_timeout = True
+                log(f"  걷기 응답 시간 초과 ({code}, {time.monotonic()-start:.2f}초) · 이동 가능성 있음, 같은 명령 재전송 안 함")
+            elif code != 0:
+                raise Abort(f"걷기 명령 실패 (응답 {code}, 직전 FSM {mode})")
+            elif guarded:
+                end = time.monotonic() + duration + .2
+                while time.monotonic() < end:
+                    self.guard()
+                    time.sleep(.02)
+            else:
+                time.sleep(duration + .2)
+        finally:
+            # The SDK's StopMove discards the result of this exact zero-velocity call.
+            try:
+                stop = self.loco.SetVelocity(0., 0., 0., 1.)
+            except Exception as ex:
+                raise Abort(f"보행 정지 응답 미확인 ({ex}) · 현장 확인 필요") from ex
+            if stop != 0:
+                raise Abort(f"보행 정지 응답 미확인 (코드 {stop}) · 현장 확인 필요")
         if not self.legs_still():
             raise Abort("걷기 명령 뒤 10초가 지나도 다리가 멈추지 않음")
         time.sleep(0.5)
+        if code == RPC_ERR_CLIENT_API_TIMEOUT:
+            if self._walk_mode() != mode:
+                raise Abort("걷기 응답 시간 초과 뒤 FSM 변경")
+            log(f"  보행 정지 응답·다리 정지·FSM {mode} 확인")
+            return False
+        return True
+
+    def walk_pulse(self, v, duration, *, recovery_tol=None):
+        """One bounded walking command, followed by a fresh scene with the legs at rest."""
+        confirmed = self._walk_command(v, duration)
         self.kin.set_up(self.rb.up_W())
         self.home = self.rb.q.copy()
         S = self.vis.scene()
         if any(key not in S for key in ("handles", "tray_centre")):
             raise Abort("걸은 뒤 트레이 손잡이 인식 실패 (기록 폴더의 view 사진 확인)")
+        if not confirmed:
+            th, dx, dy = self.stance_error(S)
+            log(f"  응답 지연 후 재측정 · 남은 거리 앞 {dx*100:+.1f} / 왼쪽 {dy*100:+.1f} cm, 회전 {np.degrees(th):+.1f}°")
+            edge = S.get("x_edge", np.nan)
+            if (recovery_tol is None or not S.get("edge_observed") or not np.isfinite(edge) or edge < EDGE_MIN
+                    or time.monotonic() - self.rb.t_state > .3 or not np.isfinite(self.rb.q).all()
+                    or not np.max(np.abs(self.rb.dq[:12])) < .3
+                    or not (abs(dx) <= recovery_tol[0] and abs(dy) <= recovery_tol[1]
+                            and abs(np.degrees(th)) <= recovery_tol[2])):
+                raise Abort("걷기 응답 시간 초과 후 목표 위치 미확인 · 추가 보행 보류")
+            log("  재측정한 위치가 허용 범위 안 · 보행을 마치고 경로 검사 진행")
         return S
+
+    @staticmethod
+    def approach_room(S, dx, tol):
+        """Keep the measured stance error separate from the executable step."""
+        edge = S.get("x_edge", np.nan)
+        if not S.get("edge_observed") or not np.isfinite(edge):
+            raise Abort("책상 앞 모서리 미확인 · 자동 접근 보류")
+        room = max(0., edge - EDGE_MIN)
+        if dx > room + tol[0] + 1e-6:
+            raise Abort(f"책상 여유 부족 · 손잡이 기준 전진 목표 {dx*100:.1f} cm "
+                        f"(허용 범위까지 최소 {(dx-tol[0])*100:.1f} cm), 전진 가능 {room*100:.1f} cm "
+                        f"(모서리 {edge*100:.1f} cm, 최소 {EDGE_MIN*100:.1f} cm) · "
+                        "회전·옆걸음 보류, 손잡이가 로봇 쪽에 있는지 확인")
+        return room
+
+    @staticmethod
+    def check_tray_layout(S):
+        """A floor tag behind the near rim contradicts the assumed handle orientation."""
+        if S.get("tray_tag") is None:
+            return
+        th, _, _ = Task.stance_error(S)
+        offset = np.dot(np.subtract(S["tray_tag"][:2], S["tray_centre"]), [np.cos(th), np.sin(th)])
+        if offset < -tray_lift.FLAT_HALF[0] - tray_lift.TAG_TRACKING:
+            raise Abort(f"트레이 태그가 예상 중심보다 몸쪽으로 {-offset*100:.1f} cm · "
+                        "트레이 방향 또는 태그 위치 확인 필요 (손잡이가 로봇 쪽인 배치만 지원)")
 
     def auto_stance(self, S, exact=False):
         """Standing where the arms cannot do the job (too close / too far / turned)? Walk there in short pulses,
@@ -1303,41 +1409,49 @@ class Task:
         tol = STANCE_EXACT if exact else STANCE_TOL
         inner = STANCE_EXACT if exact else tuple(0.85 * t for t in STANCE_TOL)   # stop as soon as the arms can work from here
         if abs(dx) <= tol[0] and abs(dy) <= tol[1] and abs(np.degrees(th)) <= tol[2]:
+            self.check_tray_layout(S)
             log(f"서 있는 위치 OK (맞추려면 앞 {dx*100:+.0f} / 왼쪽 {dy*100:+.0f} cm, 회전 {np.degrees(th):+.0f} deg: 허용 범위 안)")
             return S
         log(f"기준 기립 위치와의 차이 · 왼쪽으로 {np.degrees(th):+.0f} deg 회전, 앞 {dx*100:+.0f} / 왼쪽 {dy*100:+.0f} cm (음수 = 뒤 / 오른쪽)")
         if abs(dx) + abs(dy) > WALK_MAX[0] or abs(np.degrees(th)) > WALK_MAX[1]:
             raise Abort("걸어서 옮기기에는 너무 멀리 벗어나 있음 -> 로봇을 책상 앞에 다시 세워 주세요")
+        room = self.approach_room(S, dx, tol)
+        self.check_tray_layout(S)
         if not self.live:
-            if keep:
-                dx = min(dx, max(0., S["x_edge"]-EDGE_MIN))
+            if dx > room:
+                dx = room
                 log(f"  책상 여유 반영 후 전진 계획 {dx*100:+.1f} cm")
             log("  (계획 모드: 걷지 않고, 걸어간 뒤의 위치를 가정해서 계산)")
             return self.moved_scene(S, th, dx, dy)
         log("3초 뒤 로봇이 걷습니다. 주변을 비워 주세요! (Ctrl-C = 취소)")
         time.sleep(3.0)
+        if self.from_grasp:
+            self.check_start_hands()
+            self.check_start_gap(S)
         if keep:
             S = self.vis.scene()
             self.check_approach_start(S)
+            self.check_tray_layout(S)
         lag = {"turn": WALK_LAG, "fwd": WALK_LAG, "side": WALK_LAG}
         spd = {"turn": WALK_W, "fwd": WALK_V, "side": WALK_VY}
         for k in range(10):
             th, dx, dy = self.stance_error(S)
-            lim = inner if k == 0 or exact else tol                 # once walking: inside the arms' range is enough (12-20 12:32: 6 moves for 0.5 cm)
-            if abs(dx) <= lim[0] and abs(dy) <= lim[1] and abs(np.degrees(th)) <= lim[2]:
+            room = self.approach_room(S, dx, tol)
+            if abs(dx) <= tol[0] and abs(dy) <= tol[1] and abs(np.degrees(th)) <= tol[2]:
                 break                                               # good enough for the arms: stop walking
-            if dx > 0:                                              # forward: keep clear of the table
-                dx = float(np.clip(dx, 0.0, max(0.0, S["x_edge"] - EDGE_MIN)))
             if abs(np.degrees(th)) > inner[2]:
                 kind = "turn"; run = abs(th) / spd[kind]            # seconds of actual turning
                 v = (0.0, 0.0, float(np.sign(th) * spd[kind]))
                 log(f"  걷기 {k + 1}: 회전 {np.degrees(th):+.0f} deg")
             else:
                 c_, s_ = np.cos(th), np.sin(th)
-                d = np.array([c_ * dx - s_ * dy, s_ * dx + c_ * dy])    # the step in the frame the robot stands in now
+                step_x = min(dx, room)
+                d = np.array([c_ * step_x - s_ * dy, s_ * step_x + c_ * dy])
                 # one direction per move, the one farther outside its limit: a small speed component is ignored by
                 # the walking controller (12-20 12:32: 0.10 m/s sideways with 0.04 back = no step at all, six times)
                 if abs(d[0]) / inner[0] >= abs(d[1]) / inner[1]:
+                    if d[0] > room + 1e-6:
+                        raise Abort("전진 후 책상 여유 미확인")
                     kind = "fwd"; run = abs(d[0]) / spd[kind]; v = (float(np.sign(d[0]) * spd[kind]), 0.0, 0.0)
                     log(f"  걷기 {k + 1}: 앞 {d[0]*100:+.0f} cm")
                 else:
@@ -1346,31 +1460,32 @@ class Task:
             T = float(min(run + lag[kind], 5.0))
             if keep:
                 self.check_approach_start(S)
-                if kind == "fwd" and v[0] > 0 and run*spd[kind] > S["x_edge"]-EDGE_MIN + 1e-6:
-                    raise Abort("전진 후 책상 여유 미확인")
-            S = self.walk_pulse(v, T)
+            recover = getattr(self.a, "steadytray", False) and self.a.handles_only and not keep
+            S = self.walk_pulse(v, T, recovery_tol=tol if recover else None)
             if keep:
                 self.check_approach_start(S)
             th2, dx2, dy2 = self.stance_error(S)
             turned = th - th2; went = np.array([dx - dx2, dy - dy2])
-            log(f"    -> 실제: 회전 {np.degrees(turned):+.0f} deg, 앞 {went[0]*100:+.0f} / 왼쪽 {went[1]*100:+.0f} cm ({v[0]:+.2f}, {v[1]:+.2f} m/s, {v[2]:+.2f} rad/s x {T:.1f} s)")
+            log(f"    -> 손잡이 기준 추정 이동 · 회전 {np.degrees(turned):+.1f} deg, 앞 {went[0]*100:+.1f} / 왼쪽 {went[1]*100:+.1f} cm ({v[0]:+.2f}, {v[1]:+.2f} m/s, {v[2]:+.2f} rad/s x {T:.1f} s)")
+            self.check_tray_layout(S)
+            if getattr(self, "walk_timeout", False):
+                break  # walk_pulse already verified the new stance against tol
             # how long the legs really took to get going this time -> use it for the next move of the same kind
             if kind == "turn":
-                moved = abs(np.degrees(turned)) > 1.0; moving = turned * np.sign(th) / spd[kind]
+                progress = turned * np.sign(th)
+                moved = np.degrees(progress) > 1.0
             else:
-                moved = float(np.hypot(*went)) > 0.01
-                moving = float(went @ np.array([dx, dy])) / max(float(np.hypot(dx, dy)), 1e-6) / spd[kind]
-            if not moved:                                           # command ignored (too slow for the controller): faster next time
-                if keep:
-                    raise Abort("자동 접근 이동 미확인 · 추가 보행 보류")
-                spd[kind] = min(spd[kind] * 1.4, 0.45 if kind == "turn" else 0.25)
-                log(f"    ⚠ 로봇이 걷지 않음 -> 다음에는 더 빠르게 ({spd[kind]:.2f})")
-            else:
-                lag[kind] = float(np.clip(0.5 * lag[kind] + 0.5 * (T - moving), 0.1, 0.9))
+                # Project the measured change back onto the commanded robot axis.
+                progress = float(went @ [c_*v[0] + s_*v[1], -s_*v[0] + c_*v[1]]) / spd[kind]
+                moved = progress > .01
+            if abs(dx2) <= tol[0] and abs(dy2) <= tol[1] and abs(np.degrees(th2)) <= tol[2]:
+                break
+            if not moved:
+                raise Abort("명령 방향으로 자동 접근 이동 미확인 · 추가 보행 보류")
+            moving = progress / spd[kind]
+            lag[kind] = float(np.clip(0.5 * lag[kind] + 0.5 * (T - moving), 0.1, 0.9))
         else:
-            if keep:
-                raise Abort("자동 접근 후 기준 기립 위치 미확인")
-            log("  ⚠ 걷기 10번 안에 범위에 못 들어옴 -> 지금 위치에서 진행")
+            raise Abort("자동 접근 10회 후 기준 기립 위치 미확인 · 추가 보행 보류")
         th, dx, dy = self.stance_error(S)
         self.walked = True
         log(f"걸어서 옮기기 끝: 남은 차이 앞 {dx*100:+.0f} / 왼쪽 {dy*100:+.0f} cm, 회전 {np.degrees(th):+.0f} deg")
@@ -1423,7 +1538,7 @@ class Task:
             raise Abort(f"다리 움직임이 {self.leg_events}번 반복됨 -> 자세가 불안정해서 중단")
         return dt
 
-    def run_path(self, qs, T=None, speed=0.6, history=None, monitor=None, *, waypoint_progress=False, scale=None):
+    def run_path(self, qs, T=None, speed=0.6, history=None, monitor=None, *, waypoint_progress=False, scale=None, on_tick=None):
         """Use steady progress across monitored ascent legs, min-jerk elsewhere."""
         pts = [self.rb.q_des.copy()] + [np.asarray(q, float) for q in qs]
         seg = np.array([np.max(np.abs(b - a)) for a, b in zip(pts[:-1], pts[1:])])
@@ -1445,6 +1560,8 @@ class Task:
         progress = 0.
         while phase < n:
             self.guard()
+            if on_tick is not None:
+                on_tick()
             if self.rb.legs_quiet_for() < 0.05:
                 t0 += self.wait_legs()
             if monitor is not None:
@@ -1625,6 +1742,8 @@ class Task:
             raise Abort("자동 접근 전 기립 모드 또는 관절 상태 미확인")
 
     def verify_lift_scene(self, S):
+        if self.from_grasp:
+            self.check_start_hands()
         current = self.vis.scene()
         if "handles" not in current or "tray_centre" not in current:
             raise Abort("인수 직전 손잡이 재측정 실패")
@@ -1641,6 +1760,15 @@ class Task:
         self.check_lift_start(current)
         self.payload_half = max(S["bottle_half"], current["bottle_half"])
 
+    def check_start_gap(self, S):
+        q = self.rb.q.copy()
+        if self.rb.fault or not np.isfinite(q).all() or time.monotonic() - self.rb.t_state > .3:
+            raise Abort("손잡이 접근 전 관절 상태 미확인")
+        for side in ARM:
+            gap = self.handle_gap(side, q, S)
+            if not np.isfinite(gap) or gap < GAP_MIN:
+                raise Abort(f"{side} 손이 손잡이 밖에 있는지 미확인 · 추정 여유 {gap*1000:.1f} mm")
+
     def check_lift_start(self, S):
         if self.live:
             code, mode = self.loco.GetFsmId()
@@ -1651,6 +1779,8 @@ class Task:
             raise Abort("팔 시작 자세 변경 · 재측정 필요")
         if not np.isfinite([S["x_edge"], S["zt"]]).all():
             raise Abort("책상 위치 미확인")
+        if self.live and self.from_grasp:
+            self.check_start_gap(S)
         for side in ARM:
             pts = self.kin.hand_points(side, q)
             over = pts[:, 0] > S["x_edge"] - .030
@@ -2370,22 +2500,8 @@ class Task:
             self.step(f"팔만으로 돌아갈 길이 없음 -> 손을 든 채 뒤로 {want*100:.0f} cm 걸어 나옴" if k == 0 else f"덜 걸어 나옴 -> 뒤로 {want*100:.0f} cm 더")
             T = want / WALK_V + WALK_LAG
             self.guard()
-            code = self.loco.SetVelocity(-WALK_V, 0.0, 0.0, T)
-            if code not in (0, None):
-                raise Abort(f"걷기 명령 거부됨 (응답 코드 {code}, FSM 확인)")
-            try:
-                t0 = time.monotonic()
-                while time.monotonic() - t0 < T + 0.2:
-                    self.guard()
-                    time.sleep(0.02)
-            finally:
-                try:
-                    self.loco.StopMove()
-                except Exception:  # noqa: BLE001
-                    pass
-            if not self.legs_still():
-                raise Abort("걷기 명령 뒤 10초가 지나도 다리가 멈추지 않음")
-            time.sleep(0.5)
+            if not self._walk_command((-WALK_V, 0., 0.), T, guarded=True):
+                raise Abort("팔을 든 채 후진 중 응답 시간 초과 · 추가 보행 보류")
             self.guard()
             self.rb.leg_peak = 0.0
             self.kin.set_up(self.rb.up_W())
@@ -2512,8 +2628,8 @@ class Task:
                 bad.append(f"{name}({ep*1000:.0f} mm)")
         if bad:
             hx = [S["handles"][k]["axis"][0] for k in ("left", "right")]
-            hint = f" (손잡이가 지금 앞으로 {hx[0]*100:.0f} / {hx[1]*100:.0f} cm 에 있음. 둘 다 37~38 cm 가 되게: 약 {max(0, np.mean(hx) - 0.375)*100:.0f} cm 더 가까이, 책상과 나란히)"
-            raise Abort("현재 서 있는 위치에서 손이 닿지 않음: " + ", ".join(bad) + " -> 로봇을 책상 정면 가까이 다시 세워 주세요" + hint)
+            hint = f" (손잡이 앞 거리 좌우 {hx[0]*100:.1f} / {hx[1]*100:.1f} cm, 기준 {STANCE_X*100:.1f} cm)"
+            raise Abort("현재 위치에서 계획한 손바닥 위치·방향 미충족 · " + ", ".join(bad) + hint)
         log("도달 가능 확인: 모든 목표 자세 OK")
 
     # ------------------------------------------------------------------ phases
@@ -2524,7 +2640,7 @@ class Task:
         if "handles" in S:
             for k, v in S["handles"].items():
                 log(f"손잡이 {k}: 축 ({v['axis'][0]:.3f}, {v['axis'][1]:.3f}), 받침 위 {v['h_puck']*100:.1f} cm, 꼭대기 {v['h_top']*100:.1f} cm")
-            log(f"손잡이 간격 {S['handle_sep']*100:.1f} cm, 트레이 가운데 ({S['tray_centre'][0]:.3f}, {S['tray_centre'][1]:.3f})")
+            log(f"손잡이 간격 {S['handle_sep']*100:.1f} cm, 손잡이가 몸쪽일 때 추정한 트레이 가운데 ({S['tray_centre'][0]:.3f}, {S['tray_centre'][1]:.3f})")
 
     def vis_correct(self, sides, reloc, exclude, yaw=0.0, pitch=HANDLE_PITCH):
         if self.a.no_vis:
@@ -2951,6 +3067,10 @@ class Task:
         return self.a.lift and getattr(self.a, "lower_outside", False)
 
     @property
+    def from_grasp(self):
+        return getattr(self.a, "st_from_grasp", False)
+
+    @property
     def simple_grasp(self):
         """12-21 user: just grasp. With the simple lift (default) the handles are taken without the checks that only
         the careful lift needs (its lift plan, index-to-plate gap +-2 mm, thumb pre-pose, pre-close height checks)."""
@@ -3053,7 +3173,7 @@ class Task:
                                         raise Abort(f"{s} 손과 병 여유 부족")
                         moves.append((way, dist / speed))
                         q = way[-1]
-                    if self.simple_grasp:
+                    if self.simple_grasp and not self.from_grasp:
                         # Reject an unreachable SteadyTray posture before moving into the posts.
                         self.plan_steady_pose(q)
                     if self.a.lift and not self.simple_grasp:
@@ -3179,14 +3299,68 @@ class Task:
         self.gripping_handles = True
         return self.hands.close_fingers(list(ARM), target=1000, thumb_flex=650, thumb_start=HANDLE_THUMB)
 
+    def read_hand_status(self, side):
+        try:
+            pos, _, states = self.hands.status(side)
+        except Exception as exc:
+            raise Abort(f"{side} 손 상태 통신 실패 ({exc})") from exc
+        self.validate_handle_reading(side, pos)
+        return pos, states
+
+    def check_start_hands(self, *, initial=None):
+        """Read only. A relaxed thumb at startup is not evidence of release after a grasp."""
+        previous = {} if initial is None else initial.copy()
+        for side, pos in previous.items():
+            self.validate_handle_reading(side, pos)
+        for sample in range(2):
+            if sample:
+                time.sleep(.1)
+            for side in ARM:
+                pos, states = self.read_hand_status(side)
+                opened = pos[0] <= HANDLE_THUMB + 100 and np.all(pos[2:] <= 150)
+                relaxed = np.max(np.abs(pos - REVO_START)) <= 5
+                stable = side not in previous or np.max(np.abs(pos - previous[side])) <= 5
+                if not (opened or relaxed) or not stable or states != ["Idle"] * 6:
+                    reason = ("위치 변화" if not stable else "모터 정지 미확인" if states != ["Idle"] * 6
+                              else "펴짐 또는 대기 자세와 불일치")
+                    raise Abort(f"{side} 손 시작 자세 미확인 ({reason}) · 엄지 굽힘/회전 {pos[:2].tolist()} "
+                                f"네 손가락 {pos[2:].tolist()} 상태 {states} · 파지 중 재실행 금지")
+                previous[side] = pos.copy()
+        log("  양손 시작 자세 2회 확인 · " + " / ".join(
+            f"{s} " + ("엄지 부분 굽힘" if p[0] > HANDLE_THUMB + 100 else "펴짐")
+            for s, p in previous.items()))
+
+    def open_before_raise(self):
+        # One command per hand. Wait for both hands before moving either arm.
+        self.hands.shape(list(ARM), H_OPEN)
+        deadline = time.monotonic() + 1.5
+        while True:
+            pending = []
+            for side in ARM:
+                pos, states = self.read_hand_status(side)
+                if np.max(np.abs(pos - H_OPEN)) > 50 or states != ["Idle"] * 6:
+                    pending.append(f"{side} 위치 {pos.tolist()} 상태 {states}")
+            self.guard()
+            if not pending:
+                log("  양손 펴짐과 엄지 회전 확인 완료")
+                return
+            if time.monotonic() >= deadline:
+                raise Abort("양손 펴짐 미확인 · 팔 올리기 보류 · " + " / ".join(pending))
+            time.sleep(.1)
+
     def handle_phase(self, S):
         zt = S["zt"]
         self.bias = {s: default_bias(s, 0, HANDLE_PITCH) for s in ("left", "right")}
         self.bias_h = {s: np.array(HAND_BIAS0, float) for s in ("left", "right")}
+        verify_open = self.from_grasp and self.live
+        if verify_open:
+            self.step("팔을 올리기 전 양손을 펴고 엄지 회전 확인")
+            self.open_before_raise()
         for s in ("right", "left"):
             if s not in self.raised:
                 self.step(f"{s} 팔을 책상 위 준비 자세로 올림")
-                self.hands.shape([s], H_OPEN)
+                if not verify_open:
+                    self.hands.shape([s], H_OPEN)
                 self.raise_arm(s, S)
         self.hands.shape(["left", "right"], H_FLAT, 0.8)
         self.settle()
@@ -3234,7 +3408,7 @@ class Task:
         if retry and "lid" in S:
             want.append("bottle")
         r = self.vis.relocate(S, want)
-        if (retry or getattr(self.a, "keep_grip", False)) and r["handles"] is None:
+        if (retry or getattr(self.a, "keep_grip", False) or self.from_grasp) and r["handles"] is None:
             self.settle(.4)
             r = self.vis.relocate(S, want)
             if r["handles"] is None:
@@ -3290,6 +3464,9 @@ class Task:
                         self.retained_grip = res
                     for s, (pos, n_contact) in res.items():
                         log(f"  {s} 손가락 위치 {pos.astype(int).tolist()}, 기둥에 걸린 손가락 {n_contact}개")
+                if self.from_grasp:
+                    self.grasp_handoff(S, res)
+                    return
                 if self.simple_grasp:
                     try:
                         self.steady_pose(S, res)
@@ -3420,10 +3597,220 @@ class Task:
                         raise Abort(f"{s} SteadyTray 자세 이동 중 몸통 여유 부족 ({gap*1000:.1f} mm)")
             way.append(q.copy())
         T = (rise + extra + float(np.linalg.norm(dB))) / STEADY_V + abs(yaw0) / STEADY_YAW_V
+        saved_steps, saved_T, note = 0, 0., ""
+        arms = getattr(self, "st_saved_arms", None)
+        if arms is not None:
+            try:
+                follow, distance = carry_pose.retarget(self.kin, q, arms, self.body_gap, BODY_MIN,
+                                                       self.palm_above_elbow, STEADY_PALM_ABOVE)
+            except (ValueError, np.linalg.LinAlgError) as exc:
+                note = f"저장 자세 적용 보류 ({exc}) · 기존 들기 경로 사용"
+            else:
+                way.extend(follow)
+                saved_steps, saved_T = len(follow), max(1., distance / .015)
+                q = way[-1]
+                note = f"저장 자세 적용 · 양손 중심 이동 {distance*1000:.1f} mm"
         return way, dict(rise=rise + extra, shift=dB[:2], yaw=np.degrees(yaw0), T=T, pitch=np.degrees(pitch),
+                         saved_steps=saved_steps, saved_T=saved_T, saved_note=note,
                          tip=np.degrees(tip),
                          above=self.palm_above_elbow(q),
                          dev=np.degrees(np.abs(q[12:29] - STEADY_DEFAULT)).max())
+
+    def configure_carry_pose(self):
+        a = self.a
+        self.st_saved_arms = self.st_capture_key = None
+        if self.from_grasp or a.st_ignore_pose:
+            log("  SteadyTray 저장 자세 사용·기록 생략")
+            return
+        try:
+            key = carry_pose.identity(a.st_policy, a.st_config, a.tray_pitch)
+            if a.st_record_pose or not os.path.exists(carry_pose.POSE_FILE):
+                self.st_capture_key = key
+                log("  SteadyTray 전환 성공 후 2초간 안정되면 실측 자세 기록")
+            else:
+                self.st_saved_arms = carry_pose.load_pose(carry_pose.POSE_FILE, key, self.kin)
+                log("  SteadyTray 저장 자세 읽음 · 현재 파지에 맞춰 경로 재검사")
+        except (OSError, TypeError, ValueError) as exc:
+            log(f"  저장 자세 사용 보류 ({exc}) · 기존 계획 유지")
+
+    def load_steadytray(self):
+        """Load + warm up the SteadyTray policy off the control path (torch import takes seconds on the Orin)."""
+        def work():
+            try:
+                import steady_handoff
+                steady_handoff.LOG = log                            # handoff messages into run.log too
+                self.st_policy = steady_handoff.Policy(self.a.st_policy, self.a.st_config)
+                log(f"  SteadyTray 정책 준비 완료 ({self.st_policy.type}, 물체 관측 {self.st_policy.obj_dim}차원)")
+            except Exception as e:  # noqa: BLE001
+                self.st_error = f"{type(e).__name__}: {e}"
+                log(f"  ⚠ SteadyTray 정책 로드 실패: {self.st_error}")
+        self.st_policy = self.st_error = None
+        loader = threading.Thread(target=work, name="steady-load", daemon=True)
+        loader.start()
+        # Finish Torch initialization before measuring the approach or issuing a walk RPC.
+        loader.join(timeout=60)
+        if loader.is_alive() or self.st_policy is None:
+            raise Abort(f"SteadyTray 시작 불가 ({self.st_error or '정책 로드 시간 초과'})")
+
+    def plan_handoff_adjustment(self, invalid, target):
+        """Move only redundant arm joints. Preserve both palm poses along the interpolation."""
+        if invalid[:15].any() or not invalid[15:].any():
+            return None
+        q = self.rb.q_des.copy()
+        candidate = q.copy()
+        for side, idx in ARM.items():
+            if not invalid[idx].any():
+                continue
+            # Project the correction into the arm's free direction at a fixed wrist pose.
+            k = self.kin
+            k._fk(q)
+            mujoco.mj_comPos(k.m, k.d)
+            J = np.empty((6, k.m.nv))
+            mujoco.mj_jacBody(k.m, k.d, J[:3], J[3:], k.wrist[side])
+            _, singular, vt = np.linalg.svd(J[:, idx])
+            if singular[-1] < 1e-4:
+                return None
+            axis = vt[-1]
+            correction = np.where(invalid[idx], self.st_policy.default0[idx] - q[idx], 0.)
+            delta = axis * (axis @ correction)
+            peak = np.max(np.abs(delta))
+            if peak < np.radians(.1):
+                return None
+            candidate[idx] += delta * min(1., np.radians(1.5) / peak)
+        delta = candidate - q
+        # The offending joints must move toward both the nominal pose and the valid side.
+        if (np.any(delta[invalid] * (target[invalid] - q[invalid]) >= 0)
+                or np.any(delta[invalid] * (self.st_policy.default0[invalid] - q[invalid]) <= 0)):
+            return None
+        for start in (q, self.rb.q.copy()):
+            palms = {side: self.kin.palm(side, start) for side in ARM}
+            for f in np.linspace(0., 1., 9):
+                sample = start + f * delta
+                if (not np.isfinite(sample).all() or np.any(sample[15:] < self.kin.lo[15:])
+                        or np.any(sample[15:] > self.kin.hi[15:])
+                        or np.any(self.palm_above_elbow(sample) < STEADY_PALM_ABOVE)):
+                    return None
+                for side, (p0, r0) in palms.items():
+                    p, r = self.kin.palm(side, sample)
+                    gap = self.body_gap(sample, side)
+                    if (not np.isfinite(gap) or gap < BODY_MIN or np.linalg.norm(p - p0) > .0005
+                            or np.linalg.norm(r - r0) > .003):
+                        return None
+        return candidate
+
+    def grasp_handoff(self, S, grips):
+        """No lift, squeeze, integral update or posture trajectory before takeover."""
+        if not self.live:
+            log("  파지·회수 경로 계산 완료 · 들기와 정책 인계는 실행하지 않음")
+            return
+        self.rb.int_on = False
+        self.guard()
+        try:
+            self.check_handles(grips, report=True)
+        except HandleGripError:
+            raise  # A verified weak grasp can still use the existing regrasp path.
+        except Exception as exc:
+            self.grasp_support_pending = True
+            raise Abort(f"파지 직후 손 상태 수신 실패 ({exc})") from exc
+        self.grasp_support_pending = True
+        try:
+            centre, yaw = tray_lift.tray_pose(S["handles"], TRAY_CENTRE_AHEAD, S["zt"] + S["tray_h"])
+            self.post_spacing = np.linalg.norm(np.subtract(S["handles"]["left"]["axis"], S["handles"]["right"]["axis"]))
+            self.check_tray(grips, centre, yaw, initial=True)
+            log("▶ 책상 위 파지 자세에서 SteadyTray 추론 시작 · 별도 상승·자세 이동 없음")
+            try:
+                self.start_steadytray([], grips)
+            finally:
+                # Only the still-active Unitree controller may withdraw the hands.
+                if self.engaged:
+                    self.confirm_landing(grips, centre, yaw)
+                    self.grasp_support_pending = False
+        except Exception as exc:
+            raise Abort(f"파지 직후 SteadyTray 인계 중단 ({exc})") from exc
+        if not self.a.st_preview:
+            raise Abort("파지 직후 SteadyTray 인계 미완료 · 책상 위 원위치 확인 후 손 회수")
+
+    def start_steadytray(self, history, grips):
+        """Transfer from a lifted carry pose or a tabletop grasp. Only the caller that
+        actually lifted the tray may retrace a lift before takeover. After takeover
+        no arm_sdk command may be replayed, even on interruption."""
+        import steady_handoff
+
+        def verify_hold():
+            self.guard()
+            try:
+                self.check_handles(grips)
+            except HandleGripError as exc:
+                raise steady_handoff.NotStarted(str(exc)) from exc
+
+        def adjust_pose(invalid, target, check):
+            verify_hold()
+            waypoint = self.plan_handoff_adjustment(invalid, target)
+            if waypoint is None:
+                log("  손 위치를 보존하는 팔 보정 경로 없음 · 기존 자세에서 재측정")
+                return False
+
+            def check_motion():
+                check()
+                if self.rb.legs_quiet_for() < .2 or np.linalg.norm(self.rb.gyro) > .25:
+                    raise steady_handoff.NotStarted("팔 자세 보정 중 기립 흔들림")
+                errors = np.linalg.norm(self.palm_offsets(), axis=1)
+                if not np.isfinite(errors).all() or np.max(errors) > .015:
+                    raise steady_handoff.NotStarted("팔 자세 보정 중 손 위치 추종 오차")
+
+            log("  SteadyTray 양손 위치·방향 유지 · 팔 관절 자세 미세 보정")
+            self.run_path([waypoint], T=.6, speed=.05, history=history, scale=1., on_tick=check_motion)
+            check_motion()
+            verify_hold()
+            return True
+
+        # q_des is the planned pose. I belongs only to the load-bearing arm servo.
+        direct = self.from_grasp
+        upper = self.rb.q_des[UPPER].copy()
+        h = steady_handoff.Handoff(self.rb, self.kin, self.cam, self.st_policy,
+                                   back_ly=1 if self.a.st_back_ly == "positive" else -1,
+                                   adjust_pose=None if direct else adjust_pose, verify_hold=verify_hold,
+                                   from_grasp=direct, preview=getattr(self.a, "st_preview", False),
+                                   legs_only=getattr(self.a, "st_legs_only", False))
+        if not direct and getattr(self, "st_capture_key", None) is not None:
+            def verify_recording():
+                self.check_handles(grips, read_timeout=.3)
+                if h._check_stop():
+                    raise Abort("정지 요청 중")
+
+            h.recorder = carry_pose.Recorder(carry_pose.POSE_FILE, self.st_capture_key, verify_recording, log,
+                                             kin=self.kin)
+        self.st_preflight_trace = h.preflight_trace
+        self.st_transition_trace = h.transition_trace
+        switched = []
+
+        def on_switch():
+            switched.append(True)
+            history.clear()                                         # never replay arm_sdk motions after this
+            self.engaged = False
+            self.rb.close()                                         # arm_sdk thread off (nobody reads it now)
+
+        try:
+            verify_hold()
+            why = h.run(upper, on_switch=on_switch)
+        except steady_handoff.NotStarted as e:
+            if direct:
+                raise Abort(f"정책 전환 전 검사 실패 · {e}") from e
+            log(f"  ⚠ SteadyTray 전환 안 함: {e} -> 트레이 내려놓기")
+            return
+        if not switched:
+            if why in ("Ctrl-C", "SELECT"):
+                raise KeyboardInterrupt
+            if direct:
+                if self.a.st_preview and why == "preview":
+                    log("  파지 상태 정책 검사 통과 · 제어권 전환 없이 원위치 확인 후 손 회수")
+                    return
+                raise Abort(f"정책 전환 취소 · {why}")
+            log(f"  ⚠ SteadyTray 전환 취소 ({why}) -> 트레이 내려놓기")
+            return
+        status = f"감쇠 송신 {h.damp_sent}/250" if h.damp_sent is not None else "감쇠 미송신"
+        log(f"SteadyTray 종료 ({why}) · {status} · 손은 열지 않았습니다.")
+        raise HandedOff(why)
 
     def steady_pose(self, S, grips):
         """12-21 user: after the grasp, take the SteadyTray default posture instead of a plain lift. No checks
@@ -3447,9 +3834,18 @@ class Task:
         history = []
         self.rb.int_on = True
         try:
-            self.run_path(way, T=T, history=history, scale=1.0)
-            log("  SteadyTray 기본 자세 도착 (명령 기준)")
-            if self.live and sys.stdin.isatty():
+            split = len(way) - info["saved_steps"]
+            self.run_path(way[:split], T=T, history=history, scale=1.0)
+            if info["saved_note"]:
+                log(f"  {info['saved_note']}")
+            if info["saved_steps"]:
+                self.check_handles(grips)
+                T += info["saved_T"]
+                self.run_path(way[split:], T=info["saved_T"], speed=.08, history=history, scale=1.)
+            log("  SteadyTray 인계 자세 도착 (명령 기준)")
+            if getattr(self.a, "steadytray", False) and self.live:
+                self.start_steadytray(history, grips)               # returns only if the switch never started
+            elif self.live and sys.stdin.isatty():
                 input("    Enter = 트레이 내려놓기 > ")
             elif self.live:
                 time.sleep(getattr(self.a, "hold", 3.0))
@@ -3462,6 +3858,8 @@ class Task:
                 finally:
                     self.recovering = False
                 self.settle(.5)
+        if getattr(self.a, "steadytray", False) and self.live:
+            raise Abort("SteadyTray 정책 전환 미완료 · 트레이 내려놓기 경로 완료")
         log("✅ 완료: SteadyTray 기본 자세로 들었다가 내려놓았습니다.")
 
     def handle_attempts(self):
@@ -3473,7 +3871,7 @@ class Task:
         if np.shape(pos) != (6,) or not np.isfinite(pos).all() or np.any((pos < 0) | (pos > 1000)):
             raise Abort(f"{side} 손가락 위치 측정값이 유효하지 않음")
 
-    def check_handles(self, grips, report=False):
+    def check_handles(self, grips, report=False, *, read_timeout=None):
         if not self.live:
             return
         for s in ARM:
@@ -3481,7 +3879,7 @@ class Task:
             if report:
                 pos, current, _ = self.hands.status(s)
             else:
-                pos = self.hands.get(s)
+                pos = self.hands.get(s) if read_timeout is None else self.hands.get(s, timeout=read_timeout)
             self.validate_handle_reading(s, pos)
             self.validate_handle_reading(s, ref)
             if report:
@@ -3507,7 +3905,7 @@ class Task:
         tilt = np.linalg.norm(downhill)
         if initial:
             self.tag_offset = None if tag is None else R.T @ (tag - centre[:2])
-        if getattr(self.a, "keep_grip", False):
+        if getattr(self.a, "keep_grip", False) or self.from_grasp:
             # Both tags come from this surface frame. Compare in tray axes so
             # the planned translation and yaw do not look like payload slip.
             payload = self.vis.payload
@@ -4035,9 +4433,17 @@ class Task:
     # ------------------------------------------------------------------ main
     def run(self):
         a = self.a
+        if getattr(a, "steadytray", False):
+            self.configure_carry_pose()
+            self.load_steadytray()
         self.requested_left = a.place_left
         log(f"기록 폴더: {self.out}")
-        if a.lift:
+        if self.from_grasp:
+            log("목표 · 손잡이 파지 후 별도 들기 없이 " +
+                ("정책 출력 검사만 실행하고 손 회수" if a.st_preview else "SteadyTray 전신 정책으로 전환 · 이동 명령 0 고정"))
+        elif getattr(a, "steadytray", False):
+            log("목표: 양손으로 트레이를 들고 준비 상태 확인 후 SteadyTray 정책으로 전환")
+        elif a.lift:
             log("목표: 양손으로 트레이를 들어 SteadyTray 시작 자세 유지 후 내려놓기")
         log(f"관절 상태 수신 OK. IMU roll/pitch {np.round(self.rb.roll_pitch_deg(), 1).tolist()} deg")
         S = self.S = self.vis.scene()
@@ -4046,6 +4452,9 @@ class Task:
         miss = [k for k in need if k not in S]
         if miss:
             raise Abort(f"인식 실패: {miss} (기록 폴더의 view_{self.vis.n:02d}.jpg 확인)")
+        if self.from_grasp:
+            self.check_lift_tags(S)
+            self.check_tray_layout(S)
         def place_target(S):
             u = np.asarray(S["handles"]["left"]["axis"], float) - np.asarray(S["handles"]["right"]["axis"], float)
             S["place_target"] = np.asarray(S["tray_centre"], float) + a.place_left / 100.0 * u / np.linalg.norm(u)
@@ -4053,12 +4462,14 @@ class Task:
             S = self.S = self.auto_stance(S)
             if "lid" not in S and not a.handles_only:
                 raise Abort("걸은 뒤 병 뚜껑 태그가 안 보임 (기록 폴더의 view 사진 확인)")
+        else:
+            self.check_tray_layout(S)
         if not a.handles_only:
             place_target(S)
         else:
             log("병은 현재 위치에 유지 · 양손 손잡이 단계부터 시작")
         tag_error = None
-        if getattr(a, "keep_grip", False):
+        if getattr(a, "keep_grip", False) or self.from_grasp:
             try:
                 local, gap = self.check_lift_tags(S)
                 log(f"  병 위치 앞/왼쪽 {np.round(local*1000,1).tolist()} mm · 테두리와 받침까지 최소 추정 여유 {gap*1000:.1f} mm")
@@ -4095,9 +4506,9 @@ class Task:
             except Abort as ex:
                 th, dx, dy = self.stance_error(S)
                 if abs(dx) <= STANCE_EXACT[0] and abs(dy) <= STANCE_EXACT[1] and abs(np.degrees(th)) <= STANCE_EXACT[2]:
-                    log(f"  지금 위치(기준 위치와 거의 같음)에서 팔이 닿지 않음: {ex}")
+                    log(f"  기준 위치 부근에서 팔 경로 검사 실패 · {ex}")
                 else:
-                    log(f"  지금 위치에서는 팔이 닿지 않음 ({ex}) -> 기준 위치로 걸어가서 다시 계산")
+                    log(f"  팔 경로 검사 실패 ({ex}) · 보행으로 위치 조정이 가능한지 확인")
                     S = self.S = self.auto_stance(S, exact=True)
                     if getattr(a, "keep_grip", False):
                         self.check_lift_start(S)
@@ -4127,7 +4538,7 @@ class Task:
         log("3초 뒤 로봇이 움직입니다. 비상정지 준비! (Ctrl-C = 취소)")
         time.sleep(3.0)
         self.step("팔 제어권 인수 (현재 자세 유지)")
-        if getattr(a, "keep_grip", False):
+        if getattr(a, "keep_grip", False) or self.from_grasp:
             self.verify_lift_scene(S)
             self.rb.start_publisher()
         self.rb.engage(); self.engaged = True
@@ -4214,7 +4625,8 @@ class Task:
         """Let go, back to the start posture, hand the arms back. Also used after a failure / Ctrl-C."""
         if not self.engaged:
             return
-        if (getattr(self, "tray_airborne", False) or getattr(self, "handle_release_blocked", False)
+        if (getattr(self, "tray_airborne", False) or getattr(self, "grasp_support_pending", False)
+                or getattr(self, "handle_release_blocked", False)
                 or getattr(self, "handle_exit_blocked", False)):
             self.await_support()
             return
@@ -4254,6 +4666,17 @@ class Task:
 
     def shutdown(self):
         self.rb.close(); self.hands.stop(); self.cam.stop()
+        # Keep disk IO off the control loop and out of the put-down path.
+        for name, label in (("preflight", "전환 직전"), ("transition", "전환 중·이후")):
+            trace = getattr(self, f"st_{name}_trace", None)
+            if not trace:
+                continue
+            try:
+                path = os.path.join(self.out, f"steady_{name}.npz")
+                np.savez(path, **{k: np.stack([frame[k] for frame in trace]) for k in trace[0]})
+                log(f"  SteadyTray {label} 관측·목표 {len(trace)}개 저장 · {path}")
+            except (OSError, ValueError) as exc:
+                log(f"  SteadyTray 전환 기록 저장 실패 ({exc})")
 
 
 def grip_test(args):
@@ -4300,6 +4723,25 @@ def main():
     ap.add_argument("--careful-lift", action="store_true", help="예전 들기 방식 (카메라로 높이/기울기를 재면서 조금씩 들기). 기본은 손목 roll 고정, 양손이 팔꿈치보다 높아질 때까지 8~12 cm 수직 상승")
     ap.add_argument("--tray-pitch", type=float, default=STEADY_PITCH_DEG,
                     help="SteadyTray 자세로 들 때 손을 기울여 트레이 먼 쪽을 올리는 각도 [deg] (0 = 기울이지 않음)")
+    ap.add_argument("--steadytray", action="store_true",
+                    help="SteadyTray 자세로 든 뒤 바로 SteadyTray 정책으로 전환 (Unitree 보행 제어 해제, rt/lowcmd). "
+                         "리모컨 SELECT 또는 Ctrl-C = 정지(전 관절 감쇠, 손은 계속 쥠). 행거에 건 상태에서만")
+    ap.add_argument("--st-from-grasp", action="store_true",
+                    help="병이 놓인 트레이의 양손 파지 직후 별도 들기 없이 전신 SteadyTray 인계. "
+                         "--handles-only --steadytray 포함. 전환 후 이동 명령 0 고정. 행거와 현장 비상정지 필요")
+    ap.add_argument("--st-preview", action="store_true",
+                    help="--st-from-grasp로 실제 손잡이를 잡아 정책 검사 후 회수. 전신 제어권 전환 없음")
+    pose = ap.add_mutually_exclusive_group()
+    pose.add_argument("--st-record-pose", action="store_true", help="저장된 자세를 쓰지 않고 정책 안정화 성공 시 새로 기록")
+    pose.add_argument("--st-ignore-pose", action="store_true", help="이번에는 안정 자세 기록과 재사용을 모두 생략")
+    ap.add_argument("--st-check-remote", action="store_true", help="구동 차단 상태에서 스틱 입력과 예상 속도만 표시 (수신 전용)")
+    ap.add_argument("--st-back-ly", choices=("negative", "positive"), default="negative",
+                    help="스틱을 몸쪽으로 당겼을 때 측정한 ly 부호 (기본 negative)")
+    ap.add_argument("--st-legs-only", action="store_true",
+                    help="SteadyTray 정책은 다리 12관절만 제어, 허리·팔은 손잡이를 잡은 지금 명령·게인 그대로 유지 "
+                         "(허리가 트레이 무게를 정책 게인으로 못 버팀: 필요 17 Nm > 정책 한계 13.7 Nm)")
+    ap.add_argument("--st-policy", default=os.path.join(HERE, "..", "..", "steadytray", "exported", "policy_9999.pt"))
+    ap.add_argument("--st-config", default=os.path.join(HERE, "..", "..", "steadytray", "deploy", "configs", "g1_29dof_walk.yaml"))
     ap.add_argument("--tilt-guard", action="store_true", help="기울기 보호 켜기 (--careful-lift 경로용)")
     stance = ap.add_mutually_exclusive_group()
     stance.add_argument("--no-walk", action="store_true", help="서 있는 위치가 안 맞아도 걸어서 옮기지 않음")
@@ -4311,6 +4753,23 @@ def main():
     ap.add_argument("--grip-test", action="store_true", help="팔은 움직이지 않고 오른손만: 병을 손에 대 주면 쥐는 힘을 시험")
     ap.add_argument("--hold", type=float, default=20.0, help="터미널이 아닐 때 손잡이를 잡고 있는 시간 [s]")
     args = ap.parse_args()
+    if args.st_preview and not args.st_from_grasp:
+        ap.error("--st-preview는 --st-from-grasp와 함께 사용하세요")
+    if args.st_from_grasp:
+        if (args.st_record_pose or args.st_legs_only or args.careful_lift or args.keep_grip
+                or args.grip_test or args.st_check_remote or args.no_vis or not args.lift or args.fsm != 501):
+            ap.error("--st-from-grasp는 FSM 501, 영상 보정, 기본 양손 파지와 전신 정책을 사용합니다. "
+                     "--no-lift, --careful-lift, --keep-grip, --st-legs-only, 자세 기록, 별도 시험은 함께 쓸 수 없습니다")
+        if args.st_preview and args.plan:
+            ap.error("--plan은 경로 계산 전용입니다. 실제 파지 후 정책 검사에는 --st-preview만 사용하세요")
+        args.handles_only = args.steadytray = True
+    if args.st_check_remote:
+        import steady_handoff
+        return steady_handoff.check_remote(args.iface, 1 if args.st_back_ly == "positive" else -1, args.st_config)
+    if (args.st_record_pose or args.st_ignore_pose) and not args.steadytray:
+        ap.error("저장 자세 옵션은 --steadytray와 함께 사용합니다")
+    if args.st_record_pose and (args.plan or not args.lift or args.careful_lift or args.grip_test):
+        ap.error("자세 기록은 SteadyTray 정책을 실제로 실행하는 기본 들기 경로에서만 가능합니다")
     if args.auto_approach and not args.keep_grip:
         ap.error("--auto-approach는 --keep-grip과 함께 사용합니다")
     if args.keep_grip and not (args.handles_only and (args.no_walk or args.auto_approach) and args.lift and args.fsm == 501
@@ -4344,6 +4803,8 @@ def run_task(args):
             task.finish()
         except KeyboardInterrupt:
             task.rb.disengage()
+    except HandedOff as e:
+        code = 130 if str(e) == "Ctrl-C" else 0
     finally:
         task.shutdown()
     sys.exit(code)

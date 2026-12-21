@@ -357,8 +357,11 @@ class HandleEntryTest(unittest.TestCase):
         t = self.t
         t.a.keep_grip = True
         t.walk_pulse = Mock()
-        S = dict(self.S,x_edge=.27,tray_centre=np.array([.44,.05]))
+        S = dict(self.S,x_edge=.27,edge_observed=True,tray_centre=np.array([.44,.05]))
         t.stance_error = Mock(return_value=(.1,.06,-.02))
+        with self.assertRaisesRegex(B.Abort, '책상 여유'):
+            t.auto_stance(S)
+        t.stance_error.return_value = (.1,.04,-.02)
         moved = t.auto_stance(S)
         self.assertAlmostEqual(moved['x_edge'], B.EDGE_MIN)
         self.assertAlmostEqual(np.linalg.norm(moved['lid'][:2]-moved['tray_centre']),

@@ -15,10 +15,14 @@ def serve(sock, cpu, build, *args):
     os.sched_setaffinity(0, {cpu})
     step = build(*args)
     sock.send(b'ready')
+    # The pipe is byte-oriented. A final request and the stop byte may
+    # already be queued together, so never consume the next frame.
+    size={policy:104,wrist:83,vision:26}[build]*8
     while True:
-        buf = sock.recv(2048)
+        buf = sock.recv(size)
         if buf == b'!':
             return
+        if len(buf)!=size: raise RuntimeError("bad worker frame length")
         t = clock()
         msg = np.frombuffer(buf, dtype=np.float64)
         result = step(int(msg[0]), msg[2:])
@@ -30,7 +34,7 @@ def serve(sock, cpu, build, *args):
         sock.send(reply.tobytes())
 
 
-def policy(delay_tick):
+def policy(delay_tick,delay_ms=30):
     p, G = Receiver(), Gravity()
     def infer(k, x):
         vx = x[0]
@@ -43,7 +47,7 @@ def policy(delay_tick):
         required = q+(prior+p.kd*v-g)/p.kp
         supported = np.all((required>=p.lo)&(required<=p.hi)) and max(abs(v))<=.15
         if k == delay_tick:
-            time.sleep(.030)
+            time.sleep(delay_ms*.001)
         return np.concatenate((goal,g,[max(abs(delta[[1,7]])),float(supported),
             max(abs(v)), min(np.minimum(required-p.lo,p.hi-required))]))
     warm = np.zeros(102)

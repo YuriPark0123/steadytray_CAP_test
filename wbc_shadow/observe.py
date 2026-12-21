@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import time
+import sys
 
 import mujoco as mj
 import numpy as np
@@ -18,7 +19,7 @@ PAYLOAD=1.342
 
 
 class Observer:
-    def __init__(self,payload,pitch_fraction=0.):
+    def __init__(self,payload,pitch_fraction=0.,reserve=False):
         self.m=mj.MjModel.from_xml_path(str(HERE/'model.xml'))
         self.d=mj.MjData(self.m)
         with np.load(HERE/'config.npz',allow_pickle=False) as f:
@@ -34,11 +35,18 @@ class Observer:
         self.lib.create.argtypes=[C.c_void_p,C.c_void_p,C.c_char_p,C.c_size_t]
         self.lib.create.restype=C.c_void_p
         self.lib.observe.argtypes=[C.c_void_p,buf,C.c_double,buf]
+        self.lib.observe_packet.argtypes=[C.c_void_p,buf,C.c_double,buf,buf]
         self.lib.destroy.argtypes=[C.c_void_p]
         self.lib.destroy.restype=None
         self.handle=self.lib.create(self.m._address,self.d._address,blob,len(blob))
         if not self.handle:
             raise ValueError('configuration ABI or model mismatch')
+        self.lib.ankle_budget.argtypes=[]
+        self.lib.ankle_budget.restype=C.c_double
+        self.ankle_budget=self.lib.ankle_budget()
+        self.lib.set_reserve.argtypes=[C.c_void_p,C.c_int]
+        self.lib.set_reserve.restype=None
+        self.lib.set_reserve(self.handle,int(reserve))
         self.lib.set_loaded.argtypes=[C.c_void_p,C.c_int]
         self.lib.set_loaded.restype=None
         self.lib.set_loaded(self.handle,int(payload))
@@ -53,12 +61,18 @@ class Observer:
             self.lib.destroy(self.handle)
             self.handle=None
 
-    def step(self,x,dt):
+    def step(self,x,dt,packet=None):
         x=np.ascontiguousarray(x,dtype=np.float64)
         if not self.handle or x.shape!=(94,):
             raise ValueError('expected one 29-joint LowState')
         y=np.full(41,np.nan)
-        status=self.lib.observe(self.handle,x,dt,y)
+        if packet is None:
+            status=self.lib.observe(self.handle,x,dt,y)
+        else:
+            pd=np.ascontiguousarray(packet,dtype=np.float64)
+            if pd.shape!=(29,5):
+                raise ValueError('expected 29 PD rows of q, dq, kp, kd, tau')
+            status=self.lib.observe_packet(self.handle,x,dt,y,pd.ravel())
         if status:
             y[12:]=np.nan
         return status,y
@@ -94,33 +108,115 @@ def decode(msg,crc,last,previous_crc=None):
     return 0
 
 
-def live(interface,seconds):
-    if not re.fullmatch('[a-zA-Z0-9_.-]{1,32}',interface):
-        raise ValueError('invalid interface')
+def sdk_messages(interface,seconds):
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize, ChannelSubscriber
     from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
-    from unitree_sdk2py.utils.crc import CRC
-    crc=CRC()
     ChannelFactoryInitialize(0,interface)
     reader=ChannelSubscriber('rt/lowstate',LowState_)
     reader.Init()
-    last=previous_crc=None
-    end=time.monotonic()+seconds
     try:
+        end=time.monotonic()+seconds
         while time.monotonic()<end:
             msg=reader.Read(timeout=.25)
-            stamp=time.monotonic()
-            if msg is None:
-                continue
-            reason=decode(msg,crc,last,previous_crc)
-            if not reason:
-                last=msg.tick
-                previous_crc=msg.crc
-            x=np.array([getattr(m,k) for k in FIELDS[:3] for m in msg.motor_state[:29]]
-                       +list(msg.imu_state.quaternion)+list(msg.imu_state.gyroscope),float)
-            yield stamp,msg.tick,x,reason
+            if msg is not None:
+                yield time.monotonic(),msg
     finally:
         reader.Close()
+
+
+def recording_reader(participant,topic):
+    # Only for the recorder. A controller must not consume a backlog as fresh state.
+    from cyclonedds.sub import DataReader
+    from cyclonedds.qos import Policy,Qos
+    return DataReader(participant,topic,qos=Qos(Policy.History.KeepLast(4)))
+
+
+def read_messages(reader,seconds):
+    from cyclonedds.util import duration
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        # take_one constructs a WaitSet and a condition on every SDK read.
+        # Reuse them until idle. Timestamp each message before CRC and packing.
+        for msg in reader.take_iter(timeout=duration(milliseconds=50)):
+            stamp=time.monotonic()
+            if stamp>=end:
+                return
+            yield stamp,msg
+
+
+def raw_frames(reader,seconds):
+    """Record immutable CDR only. Never pass this backlog to a controller."""
+    from cyclonedds.core import WaitSet,ReadCondition,SampleState,InstanceState,ViewState
+    from cyclonedds.util import duration
+    # The same binding used by DataReader.take in the SDK's CycloneDDS.
+    from cyclonedds._clayer import ddspy_take
+    condition=ReadCondition(reader,ViewState.Any|InstanceState.Alive|SampleState.NotRead)
+    wait=WaitSet(reader.participant)
+    wait.attach(condition)
+    idle=duration(milliseconds=50)
+    end=time.monotonic()+seconds
+    received=0
+    limit=int(seconds*2000)+100
+    while time.monotonic()<end:
+        items=ddspy_take(condition._ref,1)
+        stamp=time.monotonic()
+        if isinstance(items,int):
+            raise RuntimeError(f'DDS take failed ({items})')
+        if not items:
+            wait.wait(idle)
+            continue
+        data,info=items[0]
+        if stamp>=end:
+            break
+        if not info.valid_data or not 0<len(data)<=4096 or received>=limit:
+            raise RuntimeError('invalid or excessive G1 state data')
+        received+=1
+        yield stamp,bytes(data)
+
+
+def deferred_messages(reader,seconds):
+    from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
+    frames=list(raw_frames(reader,seconds))
+    for stamp,raw in frames:
+        yield stamp,LowState_.deserialize(raw)
+
+
+def dds_messages(interface,seconds,method):
+    from cyclonedds.domain import Domain,DomainParticipant
+    from cyclonedds.topic import Topic
+    from unitree_sdk2py.core.channel_config import ChannelConfigHasInterface
+    from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
+    config=ChannelConfigHasInterface.replace('$__IF_NAME__$',interface)
+    domain=Domain(0,config)
+    participant=DomainParticipant(0)
+    topic=Topic(participant,'rt/lowstate',LowState_)
+    reader=recording_reader(participant,topic)
+    yield from method(reader,seconds)
+
+
+def unpack(messages):
+    from unitree_sdk2py.utils.crc import CRC
+    crc=CRC()
+    last=previous_crc=None
+    for stamp,msg in messages:
+        reason=decode(msg,crc,last,previous_crc)
+        if not reason:
+            last=msg.tick
+            previous_crc=msg.crc
+        motors=msg.motor_state[:29]
+        x=np.array([m.q for m in motors]+[m.dq for m in motors]+[m.tau_est for m in motors]
+                   +list(msg.imu_state.quaternion)+list(msg.imu_state.gyroscope),float)
+        yield stamp,msg.tick,x,reason
+
+
+def live(interface,seconds,reader='deferred'):
+    if not re.fullmatch('[a-zA-Z0-9_.-]{1,32}',interface):
+        raise ValueError('invalid interface')
+    if reader=='sdk':
+        yield from unpack(sdk_messages(interface,seconds))
+    else:
+        method={'persistent':read_messages,'deferred':deferred_messages}[reader]
+        yield from unpack(dds_messages(interface,seconds,method))
 
 
 def capture(stream):
@@ -133,7 +229,7 @@ def capture(stream):
         if enabled: gc.enable()
 
 
-def record(stream,output,payload,pitch_fraction=0.,buffered=False):
+def record(stream,output,payload,pitch_fraction=0.,buffered=False,reader='offline'):
     if output.exists():
         raise FileExistsError(output)
     o=Observer(payload,pitch_fraction)
@@ -176,7 +272,7 @@ def record(stream,output,payload,pitch_fraction=0.,buffered=False):
     gap=np.diff(t)*1e3
     good=status==0
     valid=np.isfinite(y[:,0])
-    info=dict(source_samples=len(rows),pitch_fraction=pitch_fraction,payload_kg=PAYLOAD if payload else 0,
+    info=dict(source_samples=len(rows),reader=reader,pitch_fraction=pitch_fraction,payload_kg=PAYLOAD if payload else 0,
               duration_s=float(t[-1]-t[0]),max_interval_ms=float(gap.max()) if len(gap) else None,
               intervals_over_4ms=int(sum(gap>4)),p99_observer_ms=float(np.percentile(ms,99)),
               counts={s:int(sum(status==i)) for i,s in enumerate(LABELS)},
@@ -185,6 +281,10 @@ def record(stream,output,payload,pitch_fraction=0.,buffered=False):
     if len(accepted_ticks)>1 and np.all(accepted_ticks>=0):
         delta=np.diff(accepted_ticks.astype(np.int64)) & 0xffffffff
         if np.all(delta<0x80000000):
+            arrival=t[reject==0]
+            # Relative variation only. Robot clock and host clock are not synchronized.
+            skew=(arrival[1:]-arrival[0])*1000-np.cumsum(delta)
+            info['tick_skew_span_ms']=float(np.ptp(np.r_[0.,skew]))
             info['same_tick_samples']=int(sum(delta==0))
             info['missed_ticks']=int(np.maximum(delta-1,0).sum())
             info['tick_coverage']=float((1+np.count_nonzero(delta))/(1+delta.sum()))
@@ -222,6 +322,7 @@ if __name__=='__main__':
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument('--replay',type=Path)
     g.add_argument('--interface')
+    p.add_argument('--reader',choices=['deferred','persistent','sdk'],default='deferred')
     p.add_argument('--seconds',type=float,default=10.)
     p.add_argument('--loaded',action='store_true',help='assume full 1.342 kg payload for offline comparison')
     p.add_argument('--out',type=Path,required=True)
@@ -231,7 +332,14 @@ if __name__=='__main__':
         p.error('live recording is bounded to 60 s and unloaded diagnostics')
     if not 0<=a.pitch_fraction<=1:
         p.error('pitch fraction must be between zero and one')
-    stream=replay(a.replay) if a.replay else live(a.interface,a.seconds)
-    report=record(stream,a.out,a.loaded,a.pitch_fraction,buffered=bool(a.interface))
+    if a.interface and a.reader=='deferred':
+        try:
+            from cyclonedds._clayer import ddspy_take
+        except ImportError:
+            print('Raw DDS unavailable. Using the SDK recording path.',file=sys.stderr)
+            a.reader='sdk'
+    stream=replay(a.replay) if a.replay else live(a.interface,a.seconds,a.reader)
+    report=record(stream,a.out,a.loaded,a.pitch_fraction,buffered=bool(a.interface),
+                  reader=a.reader if a.interface else 'offline')
     if a.interface and not complete_stream(report,a.seconds):
         raise SystemExit('recorded with incomplete or suspect telemetry')

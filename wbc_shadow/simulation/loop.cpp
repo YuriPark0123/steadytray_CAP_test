@@ -104,6 +104,28 @@ struct Channel {
     }
 };
 
+// Compare attitude increments to body gyro over the last 50 ms before
+// walking. A constant mounting offset is not observable with this check.
+struct AttitudeCheck {
+    double previous[4]{},rate[3]{},errors[25][3]{},sum[3]{};
+    double step(int k,const mjData *state){
+        const double *q=state->qpos+3,*w=state->qvel+3;
+        if(k){
+            double delta[3];
+            mju_subQuat(delta,q,previous);
+            auto &out=errors[(k-1)%25];
+            for(int i=0;i<3;i++){
+                sum[i]-=out[i];
+                out[i]=delta[i]-.001*(w[i]+rate[i]);
+                sum[i]+=out[i];
+            }
+        }
+        copy_n(q,4,previous);
+        copy_n(w,3,rate);
+        return mju_norm3(sum)*180./M_PI;
+    }
+};
+
 struct Guard {
     double x0=0,y0=0,dx=0,dy=0,rx=0,ry=0,z=0,handx=0,handy=0;
     int unloaded=0,air=0;
@@ -189,7 +211,7 @@ static bool valid(const Config &c,const double *goal){
 // Pins and scheduler policy are chosen by the caller. This is an isolated
 // MuJoCo experiment. Every error ends the episode, never a hardware fallback.
 extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *sockets,
-                         int back,double authority,double *log,double *poses,int *completed,int mode,double *sensor,int recover,int command_lag,double fraction,const double *trace,double continuity){
+                         int back,double authority,double *log,double *poses,int *completed,int mode,double *sensor,int recover,int command_lag,double fraction,const double *trace,double continuity,int fade,int backup,int reserve){
     const auto &c=*cfg;
     if(m->nv!=NV || m->nq!=72 || m->nu!=41 || abs(m->opt.timestep-.002)>1.e-9) return 1;
     unique_ptr<mjData,decltype(&mj_deleteData)> scratch(mode?mj_makeData(m):nullptr,mj_deleteData);
@@ -202,14 +224,25 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
     if(fraction!=0 && (!mode || !inputs.e.both || !ctl.set_standing_pitch(fraction))) return 34;
     if(!(authority>=0 && authority<=1)) return 31;
     if(!(continuity>=0 && continuity<=1)) return 31;
+    if(fade<0 || fade>2 || (fade && !(fraction>0 && mode==6))) return 31;
+    if(backup && !(recover && back && mode && authority>0.)) return 31;
+    ctl.reserve=reserve!=0;
+    ctl.settle_before_walk=fade==2;
+    const double initial_pitch=ctl.pitch_reference;
     BalanceAssist assist(ctl,authority);
     double vx=0;
     Transport bus;
     SimTorque tx{},rx{};
     if(!bus.init() || !bus.publish(tx,rx)) return 2;
     Channel actor(sockets),ik(sockets+2),cam(sockets+4);
+    Channel standby(backup?sockets+6:sockets);
+    double spare_record[5]{};
+    int verified=0,brake=-1;
+    bool lost_standby=false;
+    double initial_vx=0.;
     double msg[128]{},held[29]{};
     Guard monitor;
+    AttitudeCheck attitude;
     auto picture=[&](int k){
         copy_n(d->site_xpos+3*c.site,3,msg+2); copy_n(d->site_xmat+9*c.site,9,msg+5);
         copy_n(d->xpos+3*c.obj,3,msg+14); copy_n(d->xmat+9*c.obj,9,msg+17);
@@ -227,6 +260,10 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
     if(command_lag<0 || command_lag>3) return 31;
     double delayed[4][29];
     for(auto &row:delayed) for(int j=0;j<29;j++) row[j]=d->ctrl[c.act[j]];
+    // Preserve the last locally accepted effort. Never read back plant control
+    // as an observation for ankle smoothing or actor history.
+    double applied[29];
+    copy_n(delayed[0],29,applied);
     int fault=0,reason=0;
     double qhold[29]{}, effort[29]{};
     if(mode==6){
@@ -242,6 +279,8 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
     const int64_t t0=ns()+1000000;
     int gate=0,next_cam=1;
     const bool smooth=getenv("STEADY_SIM_FILTER")!=nullptr;
+    const double walk_seconds=!backup?3.:(getenv("STEADY_SIM_WALK_32")?3.2:
+                                       (getenv("STEADY_SIM_EXTEND_PLATEAU")?3.4:3.));
     int64_t last_request=0,first_request=0;
     double minz=1e6,maxz=-1e6;
     for(int k=0;k<=stop;k++){
@@ -252,14 +291,56 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
         *completed=k+1;
         if(a[19]-due>=2000000) return 4;
         if(int err=monitor.observe(c,m,d,k,back,a)) return err;
-        double *obs=sensor+16*k;
+        double *obs=sensor+17*k;
+        // Use the same quintic ramp as the tray lift, before the policy gate.
+        if(fade) ctl.pitch_reference=initial_pitch*(1.-ease((k-75)/800.));
         obs[13]=ctl.pitch_reference*180/M_PI;
         if(mode && k && !inputs.sample(k,obs)) return obs[12]>4?37:33;
+        if(reserve && mode && k<1925){
+            obs[16]=attitude.step(k,state);
+            if(!(obs[16]<=.6)) return 42;
+        }
         if(mode && k>=1200 && k<=1300 && !inputs.e.both) return 34;
         if(k>=1201 && k<=1300){ minz=min(minz,a[3]); maxz=max(maxz,a[3]); }
         if(k%10==0) copy_n(d->qpos,72,poses+72*(k/10));
         if(!fault){
             if(!actor.read(62,a+24) || !ik.read(14,a+29) || !cam.read(8,a+34)) return 5;
+            if(backup && brake<0){
+                if(!standby.read(62,spare_record)) return 38;
+                // Both workers see the identical request stream from tick zero.
+                // Once a late primary is replaced, never drain it into control.
+                if(actor.pending>=1930 && k-actor.pending>=5 &&
+                   standby.last==actor.pending && verified>=5){
+                    if(k-standby.last>10 || ns()-standby.data[127]>20000000 ||
+                       !valid(c,standby.data)) return 38;
+                    swap(actor,standby);
+                    brake=k;
+                    initial_vx=vx;
+                    copy_n(spare_record,5,a+24);
+                    a[27]=ns();
+                }
+                // Loss of redundancy also latches a stop. Do not discard a
+                // healthy primary just because its standby missed a request.
+                if(brake<0 && standby.pending>=1930 && k-standby.pending>=5 &&
+                   actor.last==standby.pending && verified>=5){
+                    if(k-actor.last>10 || ns()-actor.data[127]>20000000 ||
+                       !valid(c,actor.data)) return 38;
+                    brake=k;
+                    initial_vx=vx;
+                    lost_standby=true;
+                }
+                if(brake<0 && k%10==0 && k>0){
+                    if(standby.pending>=0 || standby.last!=k-10) return 38;
+                    if(actor.pending<0){
+                        if(actor.last!=standby.last) return 38;
+                        for(int i=0;i<62;i++)
+                            if(abs(standby.data[i]-actor.data[i])>1.e-7) return 38;
+                        verified++;
+                    }
+                }
+            }
+            a[62]=brake<0?0.:(lost_standby?-brake:brake);
+            a[63]=verified;
             if(a[24]){
                 a[39]=actor.data[58]; a[40]=actor.data[59];
                 a[47]=actor.data[60]; a[48]=actor.data[61];
@@ -286,7 +367,7 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
                 ctl.anchor(true);
                 for(int j=0;j<29;j++){
                     qhold[j]=state->qpos[c.q[j]];
-                    effort[j]=d->ctrl[c.act[j]];
+                    effort[j]=applied[j];
                 }
             } else if(a[44]>60) return 8;
         }
@@ -310,7 +391,12 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
             }
             if(k==1300 && (gate!=5 || maxz-minz>2 || !monitor.clear ||
                   (last_request-first_request)>129*25000000LL)) return 11;
-            if(k==stop) return 0;
+            if(k==stop){
+                if(brake<0) return 0;
+                if(vx!=0. || assist.walking || assist.restored<0 || k-assist.restored<250 ||
+                   !inputs.e.both || hypot(state->qvel[0],state->qvel[1])>.05) return 40;
+                return 39;
+            }
             a[20]=ns();
             if(k<1300){
                 if(!ctl.step(k,tx.torque)) return 12;
@@ -320,25 +406,36 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
             if(k%10==0){
                 if(actor.pending>=0) return 13;
                 double t=(k-1925)*.002;
-                double ramp=smooth?.7:.5;
-                msg[2]=back?-.30*ease(t/ramp)*ease((3.-t)/ramp):0.;
+                // Limit speed and lengthen ramps in the redundant walking experiment.
+                const double speed=backup?.27:.30;
+                double ramp=backup?.8:(smooth?.7:.5);
+                msg[2]=back?-speed*ease(t/ramp)*ease((walk_seconds-t)/ramp):0.;
+                if(brake>=0){
+                    // Only decrease speed. A late decision in the original
+                    // deceleration must never lengthen the planned motion.
+                    double ramped=initial_vx*(1.-ease((k-brake)*.002/ramp));
+                    msg[2]=max(ramped,msg[2]);
+                    if(msg[2]>0. || abs(msg[2])>abs(vx)+1.e-10) return 40;
+                }
                 vx=a[49]=msg[2];
                 for(int i=0;i<29;i++){
                     msg[3+i]=state->qpos[c.q[i]]; msg[32+i]=state->qvel[c.v[i]];
-                    msg[68+i]=k<1300?tx.torque[i]:d->ctrl[c.act[i]];
+                    msg[68+i]=k<1300?tx.torque[i]:applied[i];
                 }
                 copy_n(state->qpos+3,4,msg+61); copy_n(state->qvel+3,3,msg+65);
                 copy_n(cam.data,7,msg+97);
                 if(!actor.ask(k,msg,104)) return 14;
+                if(backup && brake<0 && !standby.ask(k,msg,104)) return 38;
                 a[45]=actor.stamp;
                 if(k==0) first_request=actor.stamp;
                 else if(actor.stamp-last_request>40000000) return 15;
                 last_request=actor.stamp;
             }
             if(k>=1300){
-                ctl.ankle_continuity=continuity;
-                ctl.previous_ankle[0]=d->ctrl[c.act[4]];
-                ctl.previous_ankle[1]=d->ctrl[c.act[10]];
+                if(mode && fraction>0 && k<1925 && !inputs.e.both) return 34;
+                if(!ctl.track_ankles(k,continuity,applied)) return 31;
+                obs[14]=applied[4];
+                obs[15]=applied[10];
                 if(actor.last<1290 || ns()-actor.data[127]>40000000) return 16;
                 for(int i=0;i<29;i++){
                     double u=c.pk[i]*(actor.data[i]-state->qpos[c.q[i]])-c.pd[i]*state->qvel[c.v[i]]+actor.data[29+i];
@@ -348,12 +445,19 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
             }
         }
         for(int i=0;i<29;i++) if(!(abs(tx.torque[i])<=c.limit[i]+1e-6)) return 17;
+        if(reserve && k>=1300 && k<1925){
+            // Never let reallocation conceal excessive unmodified demand.
+            // End this simulation before publishing a rejected transition.
+            if(max(abs(a[59]),abs(a[60]))>=WBC::budget ||
+               max(abs(tx.torque[4]),abs(tx.torque[10]))>=WBC::budget-1.e-6) return 41;
+        }
         tx.tick=k; tx.issued_ns=ns();
         a[22]=tx.issued_ns;
         if(!bus.publish(tx,rx)) return 18;
         a[23]=ns();
         copy_n(rx.torque,29,delayed[k%4]);
-        for(int i=0;i<29;i++) d->ctrl[c.act[i]]=delayed[(k+4-command_lag)%4][i];
+        copy_n(delayed[(k+4-command_lag)%4],29,applied);
+        for(int i=0;i<29;i++) d->ctrl[c.act[i]]=applied[i];
         mj_step(m,d);
         a[46]=ns();
         if(a[23]-a[18]>=2000000) return 19;

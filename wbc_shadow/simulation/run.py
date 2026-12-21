@@ -47,7 +47,7 @@ def native():
     head = [C.POINTER(Config),C.c_void_p,C.c_void_p]
     ptr = np.ctypeslib.ndpointer(dtype=np.float64,flags='C_CONTIGUOUS')
     lib.first_torque.argtypes = head+[ptr]
-    lib.run_loop.argtypes = head+[C.POINTER(C.c_int),C.c_int,C.c_double,ptr,ptr,C.POINTER(C.c_int),C.c_int,ptr,C.c_int,C.c_int,C.c_double,ptr,C.c_double]
+    lib.run_loop.argtypes = head+[C.POINTER(C.c_int),C.c_int,C.c_double,ptr,ptr,C.POINTER(C.c_int),C.c_int,ptr,C.c_int,C.c_int,C.c_double,ptr,C.c_double,C.c_int,C.c_int,C.c_int]
     return lib
 
 
@@ -60,10 +60,15 @@ def spawn(ctx,cpu,target,*args):
 
 
 def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False,command_lag=0,
-            fraction=0.,capture='222043',offset=0.,bias_deg=0.,initial_pitch=0.,continuity=0.):
+            fraction=0.,capture='222043',offset=0.,bias_deg=0.,initial_pitch=0.,continuity=0.,fade=False,backup=None,walk_tick=2600,delay_ms=30,reserve=False):
     if sensors=='field':
         from trace_inputs import trace_inputs
         trace=trace_inputs(capture,offset,bias_deg)
+        if fault in ('pitch-up','pitch-down'):
+            # Synthetic orientation error during double support. Do not
+            # modify the stored field capture or plant pose.
+            direction=1. if fault=='pitch-up' else -1.
+            trace[:,89]+=direction*np.deg2rad(2.)*np.clip((np.arange(len(trace))-1360)/50.,0.,1.)
     else:
         trace=np.zeros(1)
     extra = scene.startswith('heldout')
@@ -101,28 +106,30 @@ def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False
         frames = ctx.RawArray("B",640*480*4)
         children.append(spawn(ctx,cpus[4],recorder,video,frames))
         rec = children[0][1]
-        children.append(spawn(ctx,cpus[1],serve,policy,{'policy':200,'after-policy':1500,'blend-policy':1350,'walk-policy':2600}.get(fault,-1)))
+        children.append(spawn(ctx,cpus[1],serve,policy,{'policy':200,'after-policy':1500,'blend-policy':1350,'walk-policy':walk_tick,'both-policy':walk_tick}.get(fault,-1),delay_ms))
         children.append(spawn(ctx,cpus[2],serve,wrist,r,cfg.height,sensors!="truth"))
         # The camera sends video through the parent end of the recorder socket.
         if rec.recv(32,5)!=b'ready':
             raise ValueError('recorder startup')
         children.append(spawn(ctx,cpus[3],serve,vision,rec,frames,{'camera':200,'after-camera':1500,'blend-camera':1350,'walk-camera':2600}.get(fault)))
+        if backup is not None:
+            children.append(spawn(ctx,backup,serve,policy,walk_tick if fault in ('both-policy','standby-policy') else -1,delay_ms))
         for _,channel in children[1:]:
             if channel.recv(32,5)!=b'ready':
                 raise RuntimeError('worker startup')
         for _,s in children[1:]:
             os.set_blocking(s.rx,False)
-        fds = (C.c_int*6)(*[fd for _,s in children[1:] for fd in (s.rx,s.tx)])
+        fds = (C.c_int*8)(*[fd for _,s in children[1:] for fd in (s.rx,s.tx)])
         log = np.zeros((4426,64))
         log.fill(0.)
         poses = np.zeros((443,72))
         poses.fill(0.)
         count = C.c_int()
         os.sched_setaffinity(0,{cpus[0]})
-        obs = np.zeros((4426,16))
+        obs = np.zeros((4426,17))
         obs.fill(0.)
         mode = MODES.index(sensors)
-        status = lib.run_loop(*args,fds,task=='back',assist,log,poses,C.byref(count),mode,obs,int(recover),command_lag,fraction,trace,continuity)
+        status = lib.run_loop(*args,fds,task=='back',assist,log,poses,C.byref(count),mode,obs,int(recover),command_lag,fraction,trace,continuity,int(fade),int(backup is not None),int(reserve))
         print(name,'status',status,'rows',count.value,flush=True)
     finally:
         for child,sock in reversed(children):
@@ -138,7 +145,9 @@ def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False
         r.close()
     n = count.value
     np.savez_compressed(folder/(name+'.npz'),log=log[:n],qpos=poses[:(n+9)//10],status=status,
-                        continuity=continuity,initial_pitch=initial_pitch,pitch_fraction=fraction,capture=capture,offset=offset,bias_deg=bias_deg,
+                        backup=-1 if backup is None else backup,backup_ms=10,walk_seconds=3.2 if 'STEADY_SIM_WALK_32' in os.environ else (3.4 if backup is not None and 'STEADY_SIM_EXTEND_PLATEAU' in os.environ else 3.),
+                        walk_tick=walk_tick,delay_ms=delay_ms,reserve=reserve,
+                        fade=fade,continuity=continuity,initial_pitch=initial_pitch,pitch_fraction=fraction,capture=capture,offset=offset,bias_deg=bias_deg,
                         sensing=obs[:n],mode=sensors,recover=recover,command_lag=command_lag,initial_error=error,assist=assist,mm=ref['height_mm'],workers=[p.exitcode for p,_ in children])
     return status
 
@@ -151,18 +160,55 @@ if __name__=='__main__':
     parser.add_argument('task',choices=['stand','back'])
     parser.add_argument('--cpus',type=int,nargs=5,default=[2,4,6,8,16])
     parser.add_argument('--out',type=Path,default=ROOT/'results')
-    parser.add_argument('--fault',choices=['policy','camera','after-policy','after-camera','blend-policy','blend-camera','walk-policy','walk-camera'])
+    parser.add_argument('--fault',choices=['policy','camera','after-policy','after-camera','blend-policy','blend-camera','walk-policy','both-policy','standby-policy','walk-camera','pitch-up','pitch-down'])
     parser.add_argument('--assist',type=float,default=float(os.getenv("STEADY_SIM_ASSIST","0.")))
     parser.add_argument('--sensors',choices=MODES,default=os.getenv('STEADY_SIM_SENSORS','truth'))
     parser.add_argument('--recover',action='store_true')
     parser.add_argument('--command-lag',type=int,choices=range(4),default=0,help='extra actuator queue in 2 ms ticks')
     parser.add_argument('--pitch-fraction',type=float,default=0.)
-    parser.add_argument('--capture',choices=['221146','222043'],default='222043')
+    parser.add_argument('--capture',choices=['221146','222043','224741'],default='222043')
     parser.add_argument('--offset',type=float,default=0.)
     parser.add_argument('--bias-deg',type=float,default=0.)
     parser.add_argument('--initial-pitch',type=float,default=0.)
     parser.add_argument('--continuity',type=float,default=0.)
+    parser.add_argument('--calibrated-handoff',action='store_true',
+        help='Use the fixed standing calibration, assisted transfer and filtered walking in MuJoCo')
+    parser.add_argument('--fade-pitch',action='store_true',help='Return to level gradually over the lift')
+    parser.add_argument('--settle-before-walk',action='store_true',help='Test extra fore-aft feedback during stationary transfer')
+    parser.add_argument('--walk-seconds',choices=(3.,3.2,3.4),type=float,default=None,
+                        help='Back command including acceleration and deceleration with backup worker')
+    parser.add_argument('--backup-cpu',type=int,help='Separate warm policy worker for controlled stopping in simulation')
+    parser.add_argument('--walk-tick',type=int,default=2600)
+    parser.add_argument('--delay-ms',type=int,default=30)
+    parser.add_argument('--ankle-reserve',action='store_true')
     args = parser.parse_args()
+    os.environ.pop('STEADY_SIM_WALK_32',None)
+    if args.walk_seconds is not None:
+        if args.backup_cpu is None:
+            parser.error('walk timing experiment requires a backup CPU')
+        os.environ.pop('STEADY_SIM_EXTEND_PLATEAU',None)
+        if args.walk_seconds==3.2: os.environ['STEADY_SIM_WALK_32']='1'
+        if args.walk_seconds==3.4: os.environ['STEADY_SIM_EXTEND_PLATEAU']='1'
+    if args.fault in ('pitch-up','pitch-down') and not args.ankle_reserve:
+        parser.error('pitch fault requires ankle guard')
+    if args.backup_cpu is not None and (args.task!='back' or not args.recover or
+            args.backup_cpu in args.cpus or args.backup_cpu not in os.sched_getaffinity(0)):
+        parser.error('backup requires back, --recover and a separate available core')
+    if args.fault in ('both-policy','standby-policy') and args.backup_cpu is None:
+        parser.error('fault needs a backup')
+    if args.walk_tick%10 or not 1930<=args.walk_tick<=3420 or not 1<=args.delay_ms<=500:
+        parser.error('choose a walking policy request and a bounded injection delay')
+    if args.ankle_reserve and not args.calibrated_handoff:
+        parser.error('ankle reserve requires calibrated handoff')
+    if args.settle_before_walk and not args.fade_pitch:
+        parser.error('--settle-before-walk needs --fade-pitch')
+    if args.fade_pitch and not args.calibrated_handoff:
+        parser.error('--fade-pitch needs calibrated handoff')
+    if args.calibrated_handoff:
+        if args.sensors!='field' or args.pitch_fraction or args.continuity or args.assist:
+            parser.error('calibrated handoff requires field inputs without separate gain overrides')
+        args.pitch_fraction,args.continuity,args.assist=.65,.4,.95
+        os.environ['STEADY_SIM_FILTER']='1'
     if not 0<=args.continuity<=1 or (args.continuity and args.assist<=0):
         parser.error('continuity requires assist and a weight in [0,1]')
     if not 0<=args.pitch_fraction<=1 or (args.pitch_fraction and args.sensors=='truth'):
@@ -174,4 +220,5 @@ if __name__=='__main__':
     folder = args.out if not args.fault else args.out/args.fault
     folder.mkdir(exist_ok=True,parents=True)
     sys.exit(episode(args.scene,args.task,folder,args.cpus,args.fault,args.assist,args.sensors,args.recover,args.command_lag,
-                     args.pitch_fraction,args.capture,args.offset,args.bias_deg,args.initial_pitch,args.continuity))
+                     args.pitch_fraction,args.capture,args.offset,args.bias_deg,args.initial_pitch,args.continuity,2 if args.settle_before_walk else int(args.fade_pitch),
+                     args.backup_cpu,args.walk_tick,args.delay_ms,args.ankle_reserve))

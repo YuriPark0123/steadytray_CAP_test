@@ -110,6 +110,7 @@ class HandoffTest(unittest.TestCase):
 
     def released_after(self, delay, ok=True):
         def rel(h=self.h):
+            h.release_requested = True
             time.sleep(delay)
             if ok:
                 self.svc.stop(); h.released = True
@@ -182,12 +183,12 @@ class HandoffTest(unittest.TestCase):
             kin = SimpleNamespace(lo=np.full(29, -1.), hi=np.full(29, 1.))
             np.testing.assert_allclose(capture.load_pose(path, {}, kin), self.rb.q[15:])
 
-    def test_release_failure_leaves_unitree_in_charge(self):
+    def test_release_rpc_failure_suppresses_replay_and_damping(self):
         switched = []
         self.h._release = self.released_after(.1, ok=False)
         why = self.h.run(np.zeros(17), on_switch=lambda: switched.append(1))
         self.assertIn("ReleaseMode", why)
-        self.assertFalse(switched)
+        self.assertEqual(switched, [1])  # late RPC success cannot be excluded
         self.assertTrue(all(s[2][0] > 0 for s in self.pub.sent))   # never damped
 
     def test_no_standing_command_refuses_before_switch(self):
@@ -342,12 +343,13 @@ class HandoffTest(unittest.TestCase):
 
     def test_no_policy_if_service_goes_silent_without_release_ack(self):
         def lost():
+            self.h.release_requested = True
             self.svc.stop()
         self.h._release = lost
         with patch.object(H, "HISTORY_FRAMES", 2), patch.object(H, "RELEASE_TIMEOUT_S", .12):
             self.assertIn("시간 초과", self.h.run(np.zeros(17)))
         self.assertFalse(getattr(self.h, "_full", False))
-        self.assertEqual(self.h.damp_sent, 250)
+        self.assertIsNone(self.h.damp_sent)
 
     def test_all_motor_torques_follow_the_blend_including_velocity(self):
         rng = np.random.default_rng(170410)

@@ -247,8 +247,10 @@ class Robot:
             self.select_count += 1  # preserve brief SELECT presses between policy polls
         # Publish one complete LowState for inference. q and dq are mutated by the next callback.
         tau_est = np.fromiter((m.tau_est for m in msg.motor_state[:29]), float, count=29)
-        self.st_sample = (self.q.copy(), self.dq.copy(), self.quat, self.gyro, self.remote, tau_est)
-        self.t_state = time.monotonic(); self._have.set()
+        stamp = time.monotonic()
+        self.st_sample = (self.q.copy(), self.dq.copy(), self.quat, self.gyro, self.remote, tau_est, stamp)
+        self.t_state = stamp
+        self._have.set()
 
     def legs_quiet_for(self):
         """Seconds since the legs last moved faster than LEG_SPEED_MAX (large if never)."""
@@ -1174,6 +1176,17 @@ class Task:
         LOGF = open(os.path.join(self.out, "run.log"), "a")
         log("실행 옵션:", " ".join(sys.argv[1:]) or "(없음)")
         self.kin = Kin()
+        self.st_guard = None
+        if self.from_grasp and self.live:
+            try:
+                from wbc_shadow.guard import Guard
+                self.st_guard = Guard()
+                if self.st_guard.raw.joints.tolist() != [self.kin.m.joint(i).name for i in range(29)]:
+                    self.st_guard.close()
+                    raise ValueError("WBC 관절 순서 불일치")
+            except Exception as exc:
+                raise Abort(f"책상 인계 WBC 검사 초기화 실패 ({exc}) · 실행 환경에서 wbc_shadow/build.sh 확인") from exc
+            log("  책상 인계 WBC 검사 사용 · 자세와 발목 지지 추정 전용")
         checked_start = getattr(args, "keep_grip", False) or self.from_grasp
         self.rb = Robot(args.iface, self.kin, self.live, defer_commands=checked_start)
         time.sleep(0.3)
@@ -3093,7 +3106,12 @@ class Task:
             # shallower pitch. Verify the cap on both sides before entry.
             pitches = (10.,)
             index_gap = .0042
-        for pitch, back in product(pitches, (.045, .030)):
+        candidates = list(product(pitches, (.045, .030)))
+        if lower_first:
+            # Keep all established routes first. Moving the outside descent
+            # 5 mm forward can clear the torso. Recheck the full path and exit.
+            candidates.extend((pitch, .025) for pitch in pitches)
+        for pitch, back in candidates:
             slope = np.tan(np.radians(pitch))
             for inward in (0., 6., 9., 12.):
                 q = self.rb.q_des.copy()
@@ -3770,6 +3788,7 @@ class Task:
         h = steady_handoff.Handoff(self.rb, self.kin, self.cam, self.st_policy,
                                    back_ly=1 if self.a.st_back_ly == "positive" else -1,
                                    adjust_pose=None if direct else adjust_pose, verify_hold=verify_hold,
+                                   guard=getattr(self, "st_guard", None),
                                    from_grasp=direct, preview=getattr(self.a, "st_preview", False),
                                    legs_only=getattr(self.a, "st_legs_only", False))
         if not direct and getattr(self, "st_capture_key", None) is not None:
@@ -3782,6 +3801,7 @@ class Task:
                                              kin=self.kin)
         self.st_preflight_trace = h.preflight_trace
         self.st_transition_trace = h.transition_trace
+        self.st_guard_trace = h.guard_trace
         switched = []
 
         def on_switch():
@@ -4666,8 +4686,10 @@ class Task:
 
     def shutdown(self):
         self.rb.close(); self.hands.stop(); self.cam.stop()
+        if getattr(self, "st_guard", None) is not None:
+            self.st_guard.close()
         # Keep disk IO off the control loop and out of the put-down path.
-        for name, label in (("preflight", "전환 직전"), ("transition", "전환 중·이후")):
+        for name, label in (("preflight", "전환 직전"), ("transition", "전환 중·이후"), ("guard", "WBC 검사")):
             trace = getattr(self, f"st_{name}_trace", None)
             if not trace:
                 continue
@@ -4804,7 +4826,7 @@ def run_task(args):
         except KeyboardInterrupt:
             task.rb.disengage()
     except HandedOff as e:
-        code = 130 if str(e) == "Ctrl-C" else 0
+        code = 130 if str(e) == "Ctrl-C" else (0 if str(e) == "SELECT" else 2)
     finally:
         task.shutdown()
     sys.exit(code)

@@ -13,7 +13,7 @@ struct Observer {
     mjData *d;
     Estimate e;
     optional<WBC> w;
-    bool loaded=false;
+    bool loaded=false,reserve=false;
     double fraction=0.;
     Observer(const mjModel *model,mjData *data,const Config &cfg):
         c(cfg),d(data),e(model,data,c){}
@@ -32,13 +32,15 @@ extern "C" Observer *create(const mjModel *m,mjData *d,const void *blob,size_t l
 }
 extern "C" void destroy(Observer *o){delete o;}
 
-extern "C" int observe(Observer *o,const double *data,double dt,double *out){
+static int project(Observer *o,const double *data,double dt,double *out,const double *prior){
     Sample sample;
-    memcpy(&sample,data,sizeof sample);
+    if(data) memcpy(&sample,data,sizeof sample);
     auto &e=o->e;
     auto d=o->d;
     auto &c=o->c;
-    if(!e.update(sample,dt)) return 1;
+    // Re-evaluate a changed PD proposal without integrating the same
+    // LowState twice. Only reproject_packet can request this path.
+    if(data ? !e.update(sample,dt) : (!prior || !o->w || !e.both)) return 1;
     copy_n(e.f,2,out);
     out[2]=e.spread;
     out[3]=e.both;
@@ -59,7 +61,8 @@ extern "C" int observe(Observer *o,const double *data,double dt,double *out){
     }
     // Snapshot projection, no 500 Hz derivative across sparse field samples.
     o->w->fresh=true;
-    if(!o->w->step(o->loaded?1300:0,out+12,sample.tau)) return 3;
+    o->w->reserve=o->reserve && prior;
+    if(!o->w->step(o->loaded?1300:0,out+12,prior?prior:sample.tau)) return 3;
     for(int i=0;i<29;i++) if(!(abs(out[12+i])<=c.limit[i]+1e-6)) return 4;
     return 0;
 }
@@ -69,3 +72,28 @@ extern "C" int set_posture(Observer *o,double fraction){
     o->fraction=fraction;
     return 1;
 }
+
+extern "C" int observe(Observer *o,const double *data,double dt,double *out){
+    return project(o,data,dt,out,nullptr);
+}
+
+// Evaluate a recorded PD proposal at measured state. There is no previous
+// 2 ms command in sparse logs, so do not invent an ankle continuity reference.
+extern "C" int observe_packet(Observer *o,const double *data,double dt,double *out,const double *pd){
+    double prior[29];
+    for(int i=0;i<29;i++){
+        const double *p=pd+5*i;
+        if(!(p[2]>=0. && p[3]>=0.)) return 1;
+        prior[i]=p[2]*(p[0]-data[i])+p[3]*(p[1]-data[29+i])+p[4];
+        if(!isfinite(prior[i])) return 1;
+    }
+    return project(o,data,dt,out,prior);
+}
+
+extern "C" int reproject_packet(Observer *o,const double *prior,double *out){
+    for(int i=0;i<29;i++) if(!isfinite(prior[i])) return 1;
+    return project(o,nullptr,0.,out,prior);
+}
+
+extern "C" void set_reserve(Observer *o,int enabled){ o->reserve=enabled!=0; }
+extern "C" double ankle_budget(){ return WBC::budget; }

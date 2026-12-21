@@ -3,13 +3,14 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-FIELD=Path(__file__).resolve().parents[3]/'field/wbc_shadow_live_1221'
+FIELD=Path(__file__).resolve().parents[2]/'logs/wbc_shadow_live_1221'
 N=4426
+CAPTURES={'221146':'221146','222043':'222043','224741':'224741_pitch65'}
 
 def trace_inputs(key,offset=0.,bias_deg=0.):
-    if key not in ('221146','222043') or not 0<=offset<=1.10 or not abs(bias_deg)<=4:
+    if key not in CAPTURES or not 0<=offset<=1.10 or not abs(bias_deg)<=4:
         raise ValueError('unsupported field trace or alignment')
-    with np.load(FIELD/f'shadow_20261221_{key}.npz') as f:
+    with np.load(FIELD/f'shadow_20261221_{CAPTURES[key]}.npz') as f:
         good=(f['reject']==0)
         t=f['time'][good]-f['time'][0]
         q=f['quat'][good]

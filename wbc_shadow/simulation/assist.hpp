@@ -60,7 +60,12 @@ struct BalanceAssist {
         if(w<=0.) return true;
         double projected[29];
         log[56]=ns();
-        if(!ctl.step(k,projected,tau)) return false;
+        if(!ctl.step(k,projected,tau,w)) return false;
+        if(ctl.reserve && k<1925){
+            log[59]=ctl.ankle_demand[0];
+            log[60]=ctl.ankle_demand[1];
+            log[61]=ctl.reallocated;
+        }
         log[57]=ns();
         for(int j=0;j<29;j++){
             const double delta=w*(projected[j]-tau[j]);

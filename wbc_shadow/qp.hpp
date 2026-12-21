@@ -140,9 +140,29 @@ struct WBC {
     }
     // Optional soft continuity cost inside the constrained QP at policy entry.
     double ankle_continuity=0.,previous_ankle[2]{};
+    bool track_ankles(int k,double weight,const double *applied){
+        ankle_continuity=0.;
+        if(!(weight>=0. && weight<=1.)) return false;
+        if(!weight || k<1300 || k>=1925) return true;
+        if(!applied) return false;
+        for(int side=0;side<2;side++){
+            int i=4+6*side;
+            if(!(abs(applied[i])<=c.limit[i]+1.e-6)) return false;
+            previous_ankle[side]=applied[i];
+        }
+        ankle_continuity=weight;
+        return true;
+    }
+    bool settle_before_walk=false;
+    // Optional double-support guard. The original solution remains visible.
+    bool reserve=false;
+    double ankle_demand[2]{};
+    bool reallocated=false;
+    static constexpr double soft=17.5, budget=18.;
+
     bool fresh=false;
     double yaw[3]{};
-    bool step(int k, double* tau, const double* policy=nullptr){
+    bool step(int k, double* tau, const double* policy=nullptr,double blend=1.){
         QP s;
         double M[NV*NV],J[12][NV],C[3][NV],L[3][NV],load[35]{},bias[35];
         Row dyn[35]{};
@@ -189,7 +209,12 @@ struct WBC {
             s.f[i]=-bias[i];
             double des=i<3?(i==2?600:95)*(base[i]-d->qpos[i])-(i==2?45:19)*d->qvel[i]
                           :-800*rv[i-3]-52*d->qvel[i];
-            if(policy && i==0) des=155*(base[0]-d->qpos[0])-26*d->qvel[0];
+            if(policy && i==0){
+                // Increase fore-aft damping only during the two-foot transfer.
+                // Return to normal gains before the walking policy takes over.
+                double w=settle_before_walk && k>=1300 ? 1.-ease((k-1525)/350.) : 0.;
+                des=(155+145*w)*(base[0]-d->qpos[0])-(26+9*w)*d->qvel[0];
+            }
             Row a{};
             a[i]=1;
             s.task(a,des,i<2?4:2);
@@ -205,7 +230,8 @@ struct WBC {
             for(int i=0;i<29;i++)
                 s.task(dyn[6+i],policy[i]-bias[6+i],i<12?.040:4.);
             if(ankle_continuity>0 && k>=1300 && k<1925){
-                double weight=ankle_continuity*(1.-ease((k-1600)/325.));
+                double phase=settle_before_walk?(k-1425)/150.:(k-1600)/325.;
+                double weight=ankle_continuity*(1.-ease(phase));
                 for(int side=0;side<2;side++){
                     int a=6+4+6*side;
                     s.task(dyn[a],previous_ankle[side]-bias[a],weight);
@@ -230,7 +256,33 @@ struct WBC {
         }
         Row x;
         if(!s.solve(x)) return false;
-        for(int i=0;i<29;i++) tau[i]=mju_dot(dyn[6+i],x,N)+bias[6+i];
+        auto value=[&](int i){ return mju_dot(dyn[6+i],x,N)+bias[6+i]; };
+        reallocated=false;
+        for(int side=0;side<2;side++) ankle_demand[side]=value(4+6*side);
+        if(reserve && policy && (k==0 || (k>=1300 && k<1925))){
+            if(!(blend>0. && blend<=1.)) return false;
+            for(int i:{4,10}){
+                const double raw=value(i), mixed=blend*raw+(1.-blend)*policy[i];
+                if(!(isfinite(raw) && isfinite(mixed))) return false;
+                if(max(abs(raw),abs(mixed))>soft){
+                    // Reduce demand inside the wrench QP. Do not clip a joint
+                    // after solving for the two feet and floating base.
+                    s.task(dyn[6+i],copysign(soft,raw)-bias[6+i],.40);
+                    reallocated=true;
+                }
+                for(int j=0;j<2;j++){
+                    const int row=22+i+j*29, sign=j?-1:1;
+                    const double mixed_bound=(budget-sign*(1.-blend)*policy[i])/blend;
+                    s.h[row]=min(s.h[row],min(budget,mixed_bound)-sign*bias[6+i]);
+                }
+            }
+            if(reallocated && !s.solve(x)) return false;
+            for(int i:{4,10}){
+                if(!(abs(value(i))<=budget+1.e-6 &&
+                     abs(blend*value(i)+(1.-blend)*policy[i])<=budget+1.e-6)) return false;
+            }
+        }
+        for(int i=0;i<29;i++) tau[i]=value(i);
         return true;
     }
 };

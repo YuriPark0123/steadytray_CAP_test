@@ -1,6 +1,6 @@
 # G1 정지 상태 읽기 전용 진단
 
-이 도구는 저장 기록을 재생하거나 G1의 `rt/lowstate`를 구독한다. 모터 명령, 제어권 전환, 자세 변경, 손 제어, 카메라 제어 기능이 없다. 연결해도 로봇을 보호하거나 정지시키지 않는다. 출력의 `authorized`는 항상 거짓이다. 기존 SteadyTray 실행과 독립적이다.
+독립 실행하는 `observe.py`는 저장 기록을 재생하거나 G1의 `rt/lowstate`를 구독한다. 모터 명령, 제어권 전환, 자세 변경, 손 제어, 카메라 제어 기능이 없다. 연결해도 로봇을 보호하거나 정지시키지 않는다. 출력의 `authorized`는 항상 거짓이다. 실기 코드가 가져오는 별도 검사 모듈 `guard.py`는 아래에 설명한다.
 
 ## Jetson에서 정지 기록 한 번 받기
 
@@ -44,3 +44,37 @@ bash wbc_shadow/run_shadow.sh --interface "${G1_INTERFACE:?}" --seconds 10 --out
 ## 설치 환경과 테스트
 
 `run_shadow.sh`는 `~/miniforge3/envs/g1_deploy_real/bin/python`이 있으면 사용하고, 없으면 PATH의 `python`을 사용한다. 다른 환경은 `SHADOW_PYTHON`으로 지정할 수 있다. 실행할 때 로컬에서 관측 모듈을 빌드한다. 빌드 후 같은 환경에서 `python wbc_shadow/test_shadow.py`를 실행한다. 테스트는 저장된 기록과 모의 구독기를 사용한다.
+
+## 수신 처리와 전환 기록 분석
+
+기본 수신 모드 `--reader deferred`는 네 개까지 보관하는 DDS 큐와 재사용하는 대기 객체로 직렬화된 표본을 수신하고 단조 시각을 기록한다. 기록 종료 후 SDK 형식으로 해석하고 CRC 및 상태를 검증한다. 수신 후 처리가 끝날 때까지 기다린 시간은 수신 간격에 포함하지 않는다. 기록 용도로만 사용한다. 설치한 CycloneDDS의 내부 함수 `ddspy_take`를 가져올 수 없으면 기존 SDK 방식으로 시작한다. `--reader sdk`로 직접 지정할 수도 있다. `--reader persistent`는 같은 크기의 큐를 사용하고 즉시 역직렬화한다. `summary.reader`에 사용한 방식이 남는다. `tick_skew_span_ms`는 수신 시각과 로봇 tick 사이의 상대 시차 변동 폭이다. 시계 오차와 드리프트가 포함된다. 품질 판정 기준을 완화하지 않았다.
+
+`transition.py`는 빌드된 진단기와 기존 `steady_transition.npz`의 송신 명령 열로부터 예상 PD 토크를 계산해 가상 WBC 결과와 비교한다. 기록 경로 한 개를 인수로 받는다. 미송신 행, 잘못된 입력, 지지 또는 변위 경고에서 비교를 중단한다. 실제 제어 신호를 보내지 않는다.
+
+[실기 기록 세 건 및 인계 시험 결과](simulation/validation/README.md)
+
+[보행 중 정책 지연과 발목 토크 여유 시험](simulation/recovery/README.md)
+
+
+## 책상 인계 검사
+
+[실기 경로와 중단 처리](../ST_FROM_GRASP_STOPS.md#WBC-검사-적용-범위) · [실기 로그 재생 결과](guard_replay.json) · [추가 모의 시험 57건](simulation/recovery/field_check.csv)
+
+다음 명령은 저장소 루트에서 MuJoCo 3.2.6이 설치된 같은 Python 환경으로 실행한다. SDK와 네트워크가 필요 없다.
+
+```bash
+SHADOW_PYTHON="$(command -v python)" bash wbc_shadow/build.sh
+python -m wbc_shadow.check_handoff
+```
+
+저장된 준비 기록과 전환 기록을 따로 초기화해 검사한다. 1221_195216의 준비 기록 32개는 통과한다. 전환 기록은 40개 통과 후 1.1932초에 거부된다. 이때 양쪽 발목 중 큰 절댓값은 PD 명령 환산 4.45 Nm, WBC 예상 18.62 Nm, 재분배 계산 후 17.91 Nm다. 원안이 이미 한도를 넘었으므로 재분배안으로 승인을 대체하지 않는다. 당시 센서 수신 지연과 추론 대기시간은 복원할 수 없어 0으로 두고, 전환 로그에 없는 태그도 신선하다고 가정했다. 500 Hz 연속 제어의 증거로 사용할 수 없다.
+
+실기 경로에 추가한 검사는 승인 또는 거부만 한다. 보정 토크 적용, 두 정책 동시 추론과 장애 시 감속은 별도 MuJoCo 실험에서만 사용했다. 실기에서 해제 후 감쇠는 균형 유지나 기존 기립 제어 복귀를 보장하지 않는다.
+
+### 검증 범위
+
+로컬 복사본에서 로봇에 설치된 절대 경로만 동일한 모델·설정 파일의 로컬 경로로 연결했다. 실기 SDK 통신과 모터 송신은 모의 객체로 대체했다.
+
+- `test_guard`, `test_steady_handoff`, `test_grasp_handoff`, `test_steady_pose`, `test_realtime_tray`는 98건 통과했다. 정지 인계 중 기존 송신자 재등장, 응답 불명, 새 측정 없는 명령 변경과 지연도 포함한다. `test_shadow.py` 10건과 `simulation/validation/test_validation.py` 2건도 통과했다.
+- 별도 `lower_outside` 경로에서 기존 후보가 모두 거부된 경우에만 손잡이 뒤 25 mm 진입 후보를 검사한다. 30 mm 몸통 간격 기준을 유지했다. 해당 장면에서 기존 6건 실패가 모두 해소됐다.
+- `test_handle_entry`, `test_withdrawal`, `test_elbow_lift`, `test_lift`는 변경 전 f80ef4b와 변경 후 모두 119건 중 107건 통과했다. 기존 선행 들기 시험 11건은 시작 자세부터 오른손목과 몸통 간격이 26.61 mm여서 30 mm 기준을 충족하지 않는다. 병을 놓은 후 오른팔 회수 1건도 경로를 찾지 못했다. 이 두 경로는 책상 위 양손 파지 직후 인계와 별개로 미해결이다.

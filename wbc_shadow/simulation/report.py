@@ -13,7 +13,8 @@ REASONS = {0:'complete',1:'model',2:'dds startup',3:'camera startup',4:'late wak
     14:'actor send',15:'actor cadence',16:'stale actor',17:'torque',18:'DDS mismatch',
     19:'late publication',21:'desk',22:'support',23:'nonfinite',24:'payload or grip',
     25:'recontact',26:'clearance',27:'stationary balance',28:'base',29:'angles',30:'velocity',31:'assist config',32:'assist QP',
-    33:'invalid observation',34:'support gate',35:'hold lost',36:'stationary hold only',37:'stale field sample'}
+    33:'invalid observation',34:'support gate',35:'hold lost',36:'stationary hold only',37:'stale field sample',
+    38:'backup unavailable',39:'braked to stand',40:'stop unconfirmed',41:'ankle reserve',42:'attitude gyro mismatch'}
 
 
 def stats(a):
@@ -67,7 +68,7 @@ def evaluate(path):
                        gate_support_margin_rad=float(samples[:,48].min()))
             if code==7 and samples[:,47].max()>.15:
                 out['status']='joint speed'
-    if code:
+    if code not in (0,39):
         if len(z):
             out.update(last_tick_s=float(z[-1,0]),peak_bottle_deg=float(z[:,13].max()))
         return out,t
@@ -85,7 +86,16 @@ def evaluate(path):
     settle=np.ptp(z[-250:,1:3],axis=0).max()
     travel=z[1300,1]-z[-1,1]
     if settle>20: out['status']='not settled'
-    if task=='back' and travel<200: out['status']='short retreat'
+    if code==39:
+        onset=int(abs(z[-1,62]))
+        assert task=='back' and 1930<=onset<=3430 and (z[onset:,62]==z[-1,62]).all()
+        assert not z[:onset,62].any() and z[onset,63]>=5
+        cmd=z[onset:-1,53]
+        assert (cmd<=0.).all() and (np.diff(cmd)>=-1.e-10).all()
+        assert not cmd[-250:].any() and (z[-250:-1,51:53]==1).all()
+        out.update(late_worker="primary" if z[-1,62]>0 else "standby",brake_s=onset*.002,stop_delta_mm=z[onset,1]-z[-1,1],
+                   cmd_zero_ms=2*int(np.flatnonzero(cmd==0.)[0]))
+    if task=='back' and code==0 and travel<200: out['status']='short retreat'
     if task=='stand' and z[-1,3]<20: out['status']='low stand'
     out.update(retreat_mm=travel,last_half_s_range_mm=settle,hip_delta_Nm=gate[:,39].max(),
         peak_bottle_deg=z[:,13].max(),peak_shift_mm=z[:,14].max(),gap_mm=z[1300:,4].min(),

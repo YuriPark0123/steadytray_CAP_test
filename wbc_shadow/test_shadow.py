@@ -81,7 +81,7 @@ class TestShadow(unittest.TestCase):
         with patch('unitree_sdk2py.core.channel.ChannelFactoryInitialize') as init, \
              patch('unitree_sdk2py.core.channel.ChannelSubscriber') as sub:
             sub.return_value.Read.return_value=msg
-            g=live('mock0',5)
+            g=live('mock0',5,'sdk')
             _,tick,x,status=next(g)
             self.assertEqual(status,0)
             np.testing.assert_allclose(x,sample)
@@ -118,6 +118,75 @@ class TestShadow(unittest.TestCase):
         for v in [-1.,1.01,float('nan')]:
             with self.assertRaises(ValueError):
                 Observer(False,v)
+
+    def test_deferred_frames(self):
+        from observe import unpack,deferred_messages
+        m=unitree_hg_msg_dds__LowState_()
+        m.mode_machine=5
+        m.tick=11
+        m.crc=CRC().Crc(m)
+        raw=m.serialize()
+        m.motor_state[3].q=1
+        bad=m.serialize()
+        m.crc=CRC().Crc(m)
+        changed=m.serialize()
+        packets=[raw,raw,bad,changed]
+        frames=[(1.+i*.001,frame) for i,frame in enumerate(packets)]
+        with patch('observe.raw_frames',return_value=iter(frames)):
+            rows=list(unpack(deferred_messages(None,1)))
+        self.assertEqual([r[0] for r in rows],[t for t,_ in frames])
+        self.assertEqual([r[3] for r in rows],[0,3,1,0])
+        self.assertEqual(rows[-1][2][3],1.)
+        for iface in ('','a/b','eth0"'):
+            with self.assertRaises(ValueError):
+                next(live(iface,1))
+
+    def test_pd_replay(self):
+        from transition import audit
+        report=audit(LOG/'steady_transition.npz',False)
+        self.assertEqual(report['sent'],76)
+        self.assertEqual(report['compared'],51)
+        self.assertEqual(report['stop'],'displacement')
+        self.assertFalse(report['authorized'])
+        sample=next(replay(LOG/'steady_preflight.npz'))[2]
+        o=Observer(False,.65)
+        try:
+            packet=np.zeros((29,5))
+            packet[:,4]=sample[58:87]
+            self.assertEqual(o.step(sample,.002,packet)[0],0)
+            packet[0,2]=-1.
+            self.assertEqual(o.step(sample,.002,packet)[0],1)
+            packet[0,2]=np.nan
+            self.assertEqual(o.step(sample,.002,packet)[0],1)
+            with self.assertRaises(ValueError):
+                o.step(sample,.002,packet[:28])
+        finally: o.close()
+
+    def test_ankle_pressure_survives_reallocation(self):
+        from transition import audit
+        for loaded in (False,True):
+            info=audit(LOG/'steady_transition.npz',loaded)
+            self.assertFalse(info['authorized'])
+            fixed=info['fixed_pitch_reference']
+            self.assertEqual(fixed['accepted_prefix'],40)
+            self.assertLess(fixed['refused_s'],fixed['old_limit_s'])
+            self.assertLess(fixed['old_limit_s'],info['stop_s'])
+            for name in ('level_reference','fixed_pitch_reference'):
+                check=info[name]
+                self.assertGreaterEqual(max(map(abs,check['demand_at_refusal_Nm'])),18.)
+                self.assertLess(max(check['prefix_peak_Nm']),18.)
+                self.assertLessEqual(max(check['including_refused_projection_peak_Nm']),18.000001)
+                self.assertGreater(check['old_limit_hits'],0)
+
+    def test_reserve_only_for_packets(self):
+        sample=next(replay(LOG/'steady_preflight.npz'))[2]
+        a,b=Observer(False,.65),Observer(False,.65,True)
+        try:
+            self.assertEqual(b.ankle_budget,18.)
+            np.testing.assert_array_equal(a.step(sample,.002)[1],b.step(sample,.002)[1])
+        finally:
+            a.close()
+            b.close()
 
     def test_transport_independence(self):
         import subprocess

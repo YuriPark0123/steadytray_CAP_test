@@ -1,0 +1,138 @@
+[
+  {
+    "authorized": false,
+    "loaded_assumption": false,
+    "samples": 77,
+    "sent": 76,
+    "compared": 51,
+    "stop": "displacement",
+    "stop_s": 1.51150675100007,
+    "median_interval_ms": 28.713787499953014,
+    "pd_peak_Nm": [
+      8.009898272634938,
+      8.787619727406373
+    ],
+    "base_projection_peak_Nm": [
+      19.00000000000002,
+      8.457145170743122
+    ],
+    "corrected_projection_peak_Nm": [
+      19.00000000000002,
+      10.812452993202504
+    ],
+    "level_reference": {
+      "budget_Nm": 18.0,
+      "accepted_prefix": 44,
+      "refused_s": 1.3139313950000542,
+      "demand_at_refusal_Nm": [
+        18.071204266331435,
+        6.422773081801845
+      ],
+      "displacement_at_refusal_mm": [
+        6.7617060512189,
+        12.416081166113077
+      ],
+      "old_limit_s": 1.3465147370000068,
+      "old_limit_hits": 6,
+      "prefix_peak_Nm": [
+        15.793907388403023,
+        5.522493466243324
+      ],
+      "including_refused_projection_peak_Nm": [
+        18.000000000000018,
+        8.657825112000893
+      ]
+    },
+    "fixed_pitch_reference": {
+      "budget_Nm": 18.0,
+      "accepted_prefix": 40,
+      "refused_s": 1.1932121429999825,
+      "demand_at_refusal_Nm": [
+        18.721873763125473,
+        10.812452993202504
+      ],
+      "displacement_at_refusal_mm": [
+        4.578833288118958,
+        6.048477680560313
+      ],
+      "old_limit_s": 1.2478825680000227,
+      "old_limit_hits": 9,
+      "prefix_peak_Nm": [
+        16.37148353027044,
+        10.66090996573093
+      ],
+      "including_refused_projection_peak_Nm": [
+        18.000000000000007,
+        10.988051990401702
+      ]
+    }
+  },
+  {
+    "authorized": false,
+    "loaded_assumption": true,
+    "samples": 77,
+    "sent": 76,
+    "compared": 51,
+    "stop": "displacement",
+    "stop_s": 1.51150675100007,
+    "median_interval_ms": 28.713787499953014,
+    "pd_peak_Nm": [
+      8.009898272634938,
+      8.787619727406373
+    ],
+    "base_projection_peak_Nm": [
+      19.000000000000014,
+      8.471930232460068
+    ],
+    "corrected_projection_peak_Nm": [
+      19.000000000000004,
+      10.873250092969291
+    ],
+    "level_reference": {
+      "budget_Nm": 18.0,
+      "accepted_prefix": 45,
+      "refused_s": 1.3465147370000068,
+      "demand_at_refusal_Nm": [
+        19.00000000000001,
+        8.24938571471572
+      ],
+      "displacement_at_refusal_mm": [
+        7.909926327569747,
+        16.019575497394904
+      ],
+      "old_limit_s": 1.3465147370000068,
+      "old_limit_hits": 6,
+      "prefix_peak_Nm": [
+        17.5138330360072,
+        6.924759409240612
+      ],
+      "including_refused_projection_peak_Nm": [
+        18.000000000000018,
+        8.68142347937047
+      ]
+    },
+    "fixed_pitch_reference": {
+      "budget_Nm": 18.0,
+      "accepted_prefix": 40,
+      "refused_s": 1.1932121429999825,
+      "demand_at_refusal_Nm": [
+        18.62115941479009,
+        10.873250092969291
+      ],
+      "displacement_at_refusal_mm": [
+        4.578833288118958,
+        6.048477680560313
+      ],
+      "old_limit_s": 1.2478825680000227,
+      "old_limit_hits": 9,
+      "prefix_peak_Nm": [
+        16.285992528287302,
+        10.708594696414355
+      ],
+      "including_refused_projection_peak_Nm": [
+        18.00000000000003,
+        11.034375141136312
+      ]
+    }
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "file": "steady_preflight.npz",
+    "authorized": false,
+    "samples": 32,
+    "assumptions": "synchronous state, no inference lag",
+    "accepted_prefix": 32
+  },
+  {
+    "file": "steady_transition.npz",
+    "authorized": false,
+    "samples": 77,
+    "assumptions": "synchronous state, no inference lag, fresh tag",
+    "stop": "WBC 인계 거부 · 발목 WBC 예상 토크 18.62 Nm · 18 Nm 여유 부족",
+    "time_s": 1.1932,
+    "metrics": [
+      0.0,
+      0.0,
+      0.0,
+      4.446501205820445,
+      0.018146833172565477,
+      0.004578833288118958,
+      0.006048477680560313,
+      18.62115941479009,
+      17.91056702483106,
+      152.64809666659548
+    ],
+    "accepted_prefix": 40
+  }
+]

@@ -383,7 +383,7 @@ class ServiceCapture:
 
 class Handoff:
     def __init__(self, rb, kin, cam, policy, logger=log, back_ly=-1, adjust_pose=None, verify_hold=None,
-                 legs_only=False, from_grasp=False, preview=False):
+                 legs_only=False, from_grasp=False, preview=False, guard=None):
         self.rb, self.kin, self.cam, self.P = rb, kin, cam, policy
         self.from_grasp, self.preview = from_grasp, preview
         if from_grasp and (legs_only or adjust_pose is not None):
@@ -408,6 +408,34 @@ class Handoff:
         self.preflight_trace = deque(maxlen=HISTORY_FRAMES)
         self.transition_trace = deque(maxlen=400)
         self.recorder = None
+        if guard is not None and not from_grasp:
+            raise ValueError("정지 인계용 WBC는 보행 중 사용할 수 없습니다")
+        self.guard = guard
+        self.guard_trace = deque(maxlen=4000)
+        self.inference_s = 0.
+
+    def _guard_packet(self, packet, phase):
+        if self.guard is None:
+            return
+        # No concurrent calls. The release worker performs the last preflight
+        # check before setting release_requested. Only the publisher follows.
+        sample = getattr(self.rb, "st_sample", None)
+        tag_age = self.tags.latest()[1] if self.tags else 0.
+        now = time.monotonic()
+        elapsed = now - self.pending if self.pending is not None else self.inference_s
+        error = ""
+        try:
+            self.guard.check(sample, packet, now, tag_age, elapsed)
+            if time.monotonic() - sample[6] > .010:
+                raise RuntimeError("WBC 검사 중 관절 상태 10 ms 초과")
+        except Exception as exc:
+            error = str(exc)
+            if phase == "prepare":
+                raise NotStarted(error) from exc
+            raise
+        finally:
+            self.guard_trace.append(dict(time=now, phase=phase, metrics=self.guard.metrics.copy(),
+                                         error=error, check_s=time.monotonic() - now))
 
     def _interrupt(self, *_):
         # Do not raise inside a DDS callback, acquire locks or interrupt the damping sequence.
@@ -529,7 +557,9 @@ class Handoff:
                 f"허용 [{np.degrees(lo):+.2f}, {np.degrees(hi):+.2f}]°")
 
     def _check_release_support(self):
-        cmd, stamp, *_ = self.svc.snapshot()
+        cmd, stamp, any_stamp, *_ = self.svc.snapshot()
+        if any_stamp > stamp:
+            raise NotStarted("기립 이외의 송신 감지")
         sample = getattr(self.rb, "st_sample", None)
         q, dq = sample[:2] if sample is not None else (self.rb.q, self.rb.dq)
         now = time.monotonic()
@@ -549,6 +579,9 @@ class Handoff:
         reason = self._support_error(cmd, q, dq)
         if reason:
             raise NotStarted(reason)
+        self._guard_packet(cmd, "prepare")
+        if time.monotonic() - stamp > SERVICE_FRESH_S:
+            raise NotStarted("검사 중 기립 명령 지연")
         return cmd
 
     def _support_error(self, cmd, q, dq, match=None):
@@ -593,8 +626,8 @@ class Handoff:
         return q, kp, kd, tau, dq, ref
 
     def _prepare_step(self, inputs):
-        self.requests.put_nowait(inputs)
         t0 = time.monotonic()
+        self.requests.put_nowait(inputs)
         while True:
             self._preflight()
             try:
@@ -603,6 +636,7 @@ class Handoff:
             except queue.Empty:
                 if time.monotonic() - t0 > .3:
                     raise NotStarted("기립 중 정책 추론 시간 초과")
+        self.inference_s = time.monotonic() - t0
         if isinstance(result, BaseException):
             raise NotStarted(f"기립 중 정책 추론 실패 ({result})")
         self.action, self.target = result
@@ -721,6 +755,7 @@ class Handoff:
                     if good == 0 and self.verify_hold:
                         self.verify_hold()
                         self._preflight()
+                    self._guard_packet(cmd, "prepare")
                     good += 1
                     repeats = 0
                     prior_bad = None
@@ -802,18 +837,27 @@ class Handoff:
 
     def _poll_policy(self, now, prev, enabled):
         if self.pending is not None:
+            if self.guard is not None and now - self.pending > .010:
+                metrics = np.full(10, np.nan)
+                metrics[2] = now - self.pending
+                self.guard_trace.append(dict(time=now, phase="timeout", metrics=metrics,
+                                             error="정책 추론 10 ms 초과", check_s=0.))
+                raise RuntimeError("정책 추론 10 ms 초과")
             if now - self.pending > .3:
                 raise RuntimeError("정책 추론 300 ms 초과")
             try:
                 result = self.results.get_nowait()
             except queue.Empty:
                 return
+            self.inference_s = now - self.pending
             self.pending = None
             if isinstance(result, BaseException):
                 raise result
             self.action, self.target = result
         if now >= self.next_policy:
             inputs = self._inputs(prev, enabled)
+            if self.guard is not None and (reason := input_issue(inputs, self.P)):
+                raise RuntimeError(reason)
             self.requests.put_nowait(inputs)
             self.pending = now
             self.next_policy = max(self.next_policy + self.P.cfg.control_dt, now + self.P.cfg.control_dt * .9)
@@ -853,6 +897,9 @@ class Handoff:
         z = np.zeros(29)
         sent = 0
         for _ in range(250):
+            if time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
+                self.log("다른 제어기 송신 감지 · 감쇠 송신 중단")
+                break
             sent += self._publish(z, z, np.full(29, 8.0), z) is not False
             time.sleep(PUB_DT)
         self.damp_sent = sent
@@ -871,18 +918,21 @@ class Handoff:
                     self.release_error = f"CheckMode 응답 이상 ({code})"
                     return
                 if not data["name"]:
-                    self.released = True
+                    if self.release_requested:
+                        self.released = True
+                    else:
+                        self.release_error = "해제 요청 전 제어 모드 없음"
                     return
-                # RPC client setup can take longer than the preflight freshness window.
                 if not self.release_requested:
+                    if self._check_stop() or time.monotonic() - self.t0 >= RELEASE_TIMEOUT_S:
+                        self.release_error = self.stop_reason or "ReleaseMode 시간 초과"
+                        return
                     self._check_release_support()
-                # Set this before the final cancellation check so that the main
-                # loop can return early only while no release RPC is possible.
-                self.release_requested = True
-                if self.stop_reason or time.monotonic() - self.t0 >= RELEASE_TIMEOUT_S:
-                    self.release_error = self.stop_reason or "ReleaseMode 시간 초과"
-                    return
-                c.ReleaseMode()
+                    if self._check_stop() or time.monotonic() - self.t0 >= RELEASE_TIMEOUT_S:
+                        self.release_error = self.stop_reason or "ReleaseMode 시간 초과"
+                        return
+                    self.release_requested = True
+                    c.ReleaseMode()  # one request only, subsequent iterations only observe
                 time.sleep(.3)
             self.release_error = "ReleaseMode 시간 초과"
         except Exception as e:  # noqa: BLE001
@@ -970,13 +1020,23 @@ class Handoff:
                         self.stop_reason = self.stop_reason or "로봇 상태 수신 300 ms 초과"
                     if now - self.t0 > RELEASE_TIMEOUT_S and not self.released:
                         self.stop_reason = self.stop_reason or "기립 해제 대기 시간 초과"
-                    if self.stop_reason and not gone and not self.release_requested and not self.released:
-                        return self.stop_reason
+                    if not self.release_requested and not self.released:
+                        # Do not mirror while CheckMode/preflight is still running.
+                        if self.release_error or not rel.is_alive():
+                            why = self.stop_reason or self.release_error or "해제 요청 미확인"
+                            if (gone or t_any > t_stand or self.release_error == "해제 요청 전 제어 모드 없음"):
+                                if on_switch is not None:
+                                    on_switch()
+                            return why
+                        if self.stop_reason and now - self.t0 > RELEASE_TIMEOUT_S:
+                            break
+                        time.sleep(PUB_DT)
+                        continue
                     if self.released and release_ack is None:
                         release_ack = now
                     if not gone:
                         t_gone = None
-                        if release_ack is not None and now - release_ack > .5:
+                        if release_ack is not None and t_any >= release_ack:
                             # Release succeeded but there is still a writer. Do not fight it
                             # with either our lowcmd or an arm_sdk return trajectory.
                             if on_switch is not None:
@@ -1001,13 +1061,22 @@ class Handoff:
                         feedback = reference
                     elif self.release_error and not gone:
                         why = self.release_error
-                        self.log(f"⚠ {why}: Unitree 보행 제어가 계속 동작 중이라 전환 취소")
+                        if self.release_requested and on_switch is not None:
+                            on_switch()  # a late release cannot be excluded
+                        self.log(f"⚠ {why} · 해제 상태 불확실, 자동 복귀 금지")
                         return self.stop_reason or why
                     elif self.stop_reason and not gone and not self.released and (
                             not rel.is_alive() or now - self.t0 > RELEASE_TIMEOUT_S):
-                        if rel.is_alive() and on_switch is not None:
+                        if self.release_requested and on_switch is not None:
                             on_switch()  # an outstanding release RPC precludes arm_sdk replay
                         return self.stop_reason
+                    if not gone and (t_any > t_stand or now - t_stand > SERVICE_FRESH_S):
+                        raise RuntimeError("기립 이외의 송신 감지")
+                    if hold is not None and time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
+                        return "전환 후 다른 제어기 송신 감지 · 송신 중단"
+                    if self.stop_reason and not gone:
+                        raise RuntimeError(self.stop_reason)
+                    self._guard_packet(cmd, "mirror")
                     if self._publish(cmd[:, 0], cmd[:, 2], cmd[:, 3], cmd[:, 4], cmd[:, 1]) is False:
                         raise RuntimeError("기립 명령 복제 송신 실패")
                     if first_write:
@@ -1016,6 +1085,8 @@ class Handoff:
                     if not self.stop_reason:
                         self._poll_policy(now, None, False)
                 else:
+                    if time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
+                        return "전환 후 다른 제어기 송신 감지 · 송신 중단"
                     t = now - t_hold - HOLD_S
                     wl = float(np.clip(t / LEG_BLEND_S, 0, 1))
                     wa = float(np.clip(t / ARM_BLEND_S, 0, 1))
@@ -1042,6 +1113,12 @@ class Handoff:
                             why = "팔 중력 보상값 이상"; break
                         self.next_grav = now + P.cfg.control_dt
                     self.q_cmd, kp, kd, tau, dq, feedback = self._blend(hold, reference, w, grav)
+                    if self.guard is not None:
+                        try:
+                            self._guard_packet(np.column_stack((self.q_cmd, dq, kp, kd, tau)), "blend" if wa < 1 else "hold")
+                        except Exception:
+                            self._record_transition(now, wl, wa, (self.q_cmd, dq, kp, kd, tau))
+                            raise
                     sent = self._publish(self.q_cmd, kp, kd, tau, dq)
                     if inputs is not None or sent is False:
                         self._record_transition(now, wl, wa, (self.q_cmd, dq, kp, kd, tau), sent is not False)
@@ -1081,11 +1158,14 @@ class Handoff:
             if self.tags is not None:
                 self.tags.stop()
         if hold is None:
-            rel.join(RELEASE_TIMEOUT_S)
-            _, _, t_any, *_ = self.svc.snapshot()
-            if not self.released and time.monotonic() - t_any < SERVICE_GONE_S * 5:
-                return why                                          # the service never stopped: leave it in charge
-        if on_switch is not None and hold is None:
-            on_switch()
+            self.stop_reason = self.stop_reason or why
+            if not self.release_requested:
+                rel.join(RELEASE_TIMEOUT_S)
+            if on_switch is not None and (self.release_requested or self.released or rel.is_alive()
+                                          or time.monotonic() - self.svc.snapshot()[2] > SERVICE_GONE_S):
+                on_switch()
+        if not self.released or time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
+            self.log("제어권 불확실 · 감쇠 송신 안 함")
+            return why
         self._damp(why)
         return why

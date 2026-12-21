@@ -126,6 +126,20 @@ struct WBC {
             }
         }
     }
+    // Freeze a bounded fraction of initial pelvis pitch. Foot normals, roll,
+    // yaw anchoring and all limits remain unchanged, including after walking.
+    double pitch_reference=0.;
+    bool set_standing_pitch(double fraction){
+        if(!(fraction>=0 && fraction<=1)) return false;
+        double rv[3];
+        rotvec(rv,d->xmat+9*c.pelvis);
+        if(!isfinite(rv[1])) return false;
+        const double bound=2.*M_PI/180.;
+        pitch_reference=clamp(fraction*rv[1],-bound,bound);
+        return true;
+    }
+    // Optional soft continuity cost inside the constrained QP at policy entry.
+    double ankle_continuity=0.,previous_ankle[2]{};
     bool fresh=false;
     double yaw[3]{};
     bool step(int k, double* tau, const double* policy=nullptr){
@@ -169,6 +183,7 @@ struct WBC {
         double rv[3];
         rotvec(rv,d->xmat+9*c.pelvis);
         rv[2]-=yaw[2];
+        rv[1]-=pitch_reference;
         for(int i=0;i<6;i++){
             copy_n(dyn[i],N,s.E[i]);
             s.f[i]=-bias[i];
@@ -189,6 +204,13 @@ struct WBC {
             // soft so the QP can regulate the pelvis, CoM and foot wrenches.
             for(int i=0;i<29;i++)
                 s.task(dyn[6+i],policy[i]-bias[6+i],i<12?.040:4.);
+            if(ankle_continuity>0 && k>=1300 && k<1925){
+                double weight=ankle_continuity*(1.-ease((k-1600)/325.));
+                for(int side=0;side<2;side++){
+                    int a=6+4+6*side;
+                    s.task(dyn[a],previous_ankle[side]-bias[a],weight);
+                }
+            }
         } else for(int i=12;i<29;i++){
             double p=c.kp[i]*(goal[i]-d->qpos[c.q[i]])-c.kd[i]*d->qvel[c.v[i]]
                 +d->qfrc_bias[c.v[i]]+load[6+i]*estimated;

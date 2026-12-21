@@ -1,5 +1,6 @@
 """Run with the SDK installed. No transport is created in these tests."""
 import io
+import gc
 from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
@@ -8,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowState_
 from unitree_sdk2py.utils.crc import CRC
-from observe import HERE,Observer,replay,decode,record,live,complete_stream
+from observe import HERE,Observer,replay,decode,record,live,complete_stream,capture
 
 LOG=HERE.parent/'logs/1221_195216'
 
@@ -85,6 +86,9 @@ class TestShadow(unittest.TestCase):
             self.assertEqual(status,0)
             np.testing.assert_allclose(x,sample)
             self.assertEqual(next(g)[3],3)
+            msg.motor_state[4].q+=.001
+            msg.crc=CRC().Crc(msg)
+            self.assertEqual(next(g)[3],0)
             g.close()
             init.assert_called_once_with(0,'mock0')
             sub.return_value.Close.assert_called_once()
@@ -93,6 +97,27 @@ class TestShadow(unittest.TestCase):
                 result=record([(0,0,x,0),(gap,1,x,0)],Path(out)/f'{gap}.npz',False)
                 self.assertEqual(complete_stream(result,.002),ok)
                 self.assertFalse(complete_stream(result,10))
+
+    def test_buffer_and_rejection(self):
+        sample=next(replay(LOG/'steady_preflight.npz'))[2]
+        previous=gc.isenabled()
+        def broken():
+            yield (0,0,sample,0)
+            raise ValueError('read error')
+        with self.assertRaises(ValueError):
+            capture(broken())
+        self.assertEqual(gc.isenabled(),previous)
+        with tempfile.TemporaryDirectory() as out,redirect_stdout(io.StringIO()):
+            stream=[(0,100,sample,0),(.001,100,sample,0),(.002,103,sample,0)]
+            info=record(stream,Path(out)/'sample.npz',False,.65,buffered=True)
+            self.assertEqual(info['missed_ticks'],2)
+            self.assertEqual(info['same_tick_samples'],1)
+            self.assertEqual(info['tick_coverage'],.5)
+            self.assertFalse(complete_stream(info,.002))
+            self.assertFalse(info['authorized'])
+        for v in [-1.,1.01,float('nan')]:
+            with self.assertRaises(ValueError):
+                Observer(False,v)
 
     def test_transport_independence(self):
         import subprocess

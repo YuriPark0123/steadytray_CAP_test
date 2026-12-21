@@ -1,0 +1,6 @@
+// Local simulation only. Incompatible with robot command messages.
+@final struct SimTorque {
+    long tick;
+    long long issued_ns;
+    double torque[29];
+};

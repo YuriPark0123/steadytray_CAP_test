@@ -1,5 +1,6 @@
 """Read-only G1 diagnostics. No command transport. Offline replay never imports the SDK."""
 import argparse
+import gc
 import ctypes as C
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ PAYLOAD=1.342
 
 
 class Observer:
-    def __init__(self,payload):
+    def __init__(self,payload,pitch_fraction=0.):
         self.m=mj.MjModel.from_xml_path(str(HERE/'model.xml'))
         self.d=mj.MjData(self.m)
         with np.load(HERE/'config.npz',allow_pickle=False) as f:
@@ -41,6 +42,11 @@ class Observer:
         self.lib.set_loaded.argtypes=[C.c_void_p,C.c_int]
         self.lib.set_loaded.restype=None
         self.lib.set_loaded(self.handle,int(payload))
+        self.lib.set_posture.argtypes=[C.c_void_p,C.c_double]
+        self.lib.set_posture.restype=C.c_int
+        if not self.lib.set_posture(self.handle,pitch_fraction):
+            self.close()
+            raise ValueError('invalid pitch fraction')
 
     def close(self):
         if self.handle:
@@ -73,14 +79,15 @@ def replay(path):
             yield t[i],ticks[i],x,flags[i]
 
 
-def decode(msg,crc,last):
+def decode(msg,crc,last,previous_crc=None):
     tick=int(msg.tick)
     delta=1 if last is None else (tick-last)&0xffffffff
     if msg.crc!=crc.Crc(msg):
         return 1
     if msg.mode_pr!=0 or msg.mode_machine not in (2,5):
         return 2
-    if not 0<delta<0x80000000:
+    # The G1 can deliver distinct messages in the same millisecond.
+    if delta>=0x80000000 or (delta==0 and (previous_crc is None or msg.crc==previous_crc)):
         return 3
     if any(m.motorstate for m in msg.motor_state[:29]):
         return 4
@@ -97,7 +104,7 @@ def live(interface,seconds):
     ChannelFactoryInitialize(0,interface)
     reader=ChannelSubscriber('rt/lowstate',LowState_)
     reader.Init()
-    last=None
+    last=previous_crc=None
     end=time.monotonic()+seconds
     try:
         while time.monotonic()<end:
@@ -105,9 +112,10 @@ def live(interface,seconds):
             stamp=time.monotonic()
             if msg is None:
                 continue
-            reason=decode(msg,crc,last)
+            reason=decode(msg,crc,last,previous_crc)
             if not reason:
                 last=msg.tick
+                previous_crc=msg.crc
             x=np.array([getattr(m,k) for k in FIELDS[:3] for m in msg.motor_state[:29]]
                        +list(msg.imu_state.quaternion)+list(msg.imu_state.gyroscope),float)
             yield stamp,msg.tick,x,reason
@@ -115,15 +123,27 @@ def live(interface,seconds):
         reader.Close()
 
 
-def record(stream,output,payload):
+def capture(stream):
+    # Keep SDK samples out of the buffer. Do not execute QPs in the reader loop.
+    enabled=gc.isenabled()
+    try:
+        gc.disable()
+        return list(stream)
+    finally:
+        if enabled: gc.enable()
+
+
+def record(stream,output,payload,pitch_fraction=0.,buffered=False):
     if output.exists():
         raise FileExistsError(output)
-    o=Observer(payload)
+    o=Observer(payload,pitch_fraction)
     rows=[]
     previous=None
     origin=None
     drift=False
     try:
+        if buffered:
+            stream=capture(stream)
         for t,tick,x,reject in stream:
             start=time.monotonic_ns()
             dt=.002 if previous is None else t-previous
@@ -144,7 +164,7 @@ def record(stream,output,payload):
                 elif dt>.2:
                     # Never bridge long gaps with stale odometry.
                     o.close()
-                    o=Observer(payload)
+                    o=Observer(payload,pitch_fraction)
                     previous=None
             rows.append((t,tick,x,reject,status,y,drift,(time.monotonic_ns()-start)*1e-6))
     finally:
@@ -156,11 +176,22 @@ def record(stream,output,payload):
     gap=np.diff(t)*1e3
     good=status==0
     valid=np.isfinite(y[:,0])
-    info=dict(source_samples=len(rows),payload_kg=PAYLOAD if payload else 0,
+    info=dict(source_samples=len(rows),pitch_fraction=pitch_fraction,payload_kg=PAYLOAD if payload else 0,
               duration_s=float(t[-1]-t[0]),max_interval_ms=float(gap.max()) if len(gap) else None,
               intervals_over_4ms=int(sum(gap>4)),p99_observer_ms=float(np.percentile(ms,99)),
               counts={s:int(sum(status==i)) for i,s in enumerate(LABELS)},
               authorized=False)
+    accepted_ticks=tick[reject==0]
+    if len(accepted_ticks)>1 and np.all(accepted_ticks>=0):
+        delta=np.diff(accepted_ticks.astype(np.int64)) & 0xffffffff
+        if np.all(delta<0x80000000):
+            info['same_tick_samples']=int(sum(delta==0))
+            info['missed_ticks']=int(np.maximum(delta-1,0).sum())
+            info['tick_coverage']=float((1+np.count_nonzero(delta))/(1+delta.sum()))
+    if good.any():
+        score=abs(y[good,12:][:,[4,10]]-x[good,58:87][:,[4,10]])
+        info['ankle_abs_difference_median_Nm']=np.median(score,axis=0).tolist()
+        info['ankle_abs_difference_peak_Nm']=score.max(axis=0).tolist()
     for name,mask in [('stationary_drift',drift),('support_uncertain',status==2)]:
         idx=np.flatnonzero(mask)
         if len(idx):
@@ -182,6 +213,7 @@ def record(stream,output,payload):
 def complete_stream(report,seconds):
     return (report['source_samples']>=2 and report['duration_s']>=.9*seconds
             and report['intervals_over_4ms']==0
+            and report.get('tick_coverage',0.)>=.95
             and report['counts']['projection']==report['source_samples'])
 
 
@@ -193,10 +225,13 @@ if __name__=='__main__':
     p.add_argument('--seconds',type=float,default=10.)
     p.add_argument('--loaded',action='store_true',help='assume full 1.342 kg payload for offline comparison')
     p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--pitch-fraction',type=float,default=0.,help='fraction of initial pitch to retain (0..1, capped at 2 deg)')
     a=p.parse_args()
     if not 0<a.seconds<=60 or (a.interface and a.loaded):
         p.error('live recording is bounded to 60 s and unloaded diagnostics')
+    if not 0<=a.pitch_fraction<=1:
+        p.error('pitch fraction must be between zero and one')
     stream=replay(a.replay) if a.replay else live(a.interface,a.seconds)
-    report=record(stream,a.out,a.loaded)
+    report=record(stream,a.out,a.loaded,a.pitch_fraction,buffered=bool(a.interface))
     if a.interface and not complete_stream(report,a.seconds):
         raise SystemExit('recorded with incomplete or suspect telemetry')

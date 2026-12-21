@@ -14,6 +14,7 @@ struct Observer {
     Estimate e;
     optional<WBC> w;
     bool loaded=false;
+    double fraction=0.;
     Observer(const mjModel *model,mjData *data,const Config &cfg):
         c(cfg),d(data),e(model,data,c){}
 };
@@ -54,6 +55,7 @@ extern "C" int observe(Observer *o,const double *data,double dt,double *out){
     if(!o->w){
         o->w.emplace(e.m,d,c);
         o->w->anchor(true);
+        if(!o->w->set_standing_pitch(o->fraction)) return 1;
     }
     // Snapshot projection, no 500 Hz derivative across sparse field samples.
     o->w->fresh=true;
@@ -62,3 +64,8 @@ extern "C" int observe(Observer *o,const double *data,double dt,double *out){
     return 0;
 }
 extern "C" void set_loaded(Observer *o,int enabled){o->loaded=enabled!=0;}
+extern "C" int set_posture(Observer *o,double fraction){
+    if(o->w || !(fraction>=0 && fraction<=1)) return 0;
+    o->fraction=fraction;
+    return 1;
+}

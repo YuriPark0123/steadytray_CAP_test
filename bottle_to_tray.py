@@ -210,10 +210,16 @@ def default_bias(side, yaw, pitch):
 
 # ============================================================================= robot (DDS)
 class Robot:
-    def __init__(self, iface, kin, live, *, defer_commands=False):
+    def __init__(self, iface, kin, live, *, defer_commands=False, field=False):
         from unitree_sdk2py.core.channel import ChannelSubscriber, ChannelFactoryInitialize
         from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
         self.kin, self.live = kin, live
+        self.field_crc = None
+        if field:
+            from unitree_sdk2py.utils.crc import CRC
+            self.field_crc = CRC()
+            self.field_machine = self.field_tick = self.field_last_crc = None
+            self.field_fault = None
         self.select_count = 0
         self.q = np.zeros(29); self.dq = np.zeros(29); self.quat = np.array([1.0, 0, 0, 0]); self.t_state = 0.0
         self._have = threading.Event()
@@ -238,6 +244,19 @@ class Robot:
         self._thr = threading.Thread(target=self._loop, daemon=True); self._thr.start()
 
     def _on_state(self, msg):
+        arrival = time.monotonic()
+        if getattr(self, "field_crc", None) is not None:
+            from wbc_shadow.observe import decode
+            try:
+                rc = decode(msg, self.field_crc, self.field_tick, self.field_last_crc)
+                if rc or self.field_machine not in (None, int(msg.mode_machine)):
+                    self.field_fault = f"LowState 거부 ({rc})"
+                    return
+                self.field_machine = int(msg.mode_machine)
+                self.field_tick, self.field_last_crc = int(msg.tick), int(msg.crc)
+            except Exception as exc:
+                self.field_fault = f"LowState 검사 실패 ({exc})"
+                return
         for i in range(29):
             self.q[i] = msg.motor_state[i].q; self.dq[i] = msg.motor_state[i].dq
         self.quat = np.array(msg.imu_state.quaternion, float)
@@ -247,7 +266,7 @@ class Robot:
             self.select_count += 1  # preserve brief SELECT presses between policy polls
         # Publish one complete LowState for inference. q and dq are mutated by the next callback.
         tau_est = np.fromiter((m.tau_est for m in msg.motor_state[:29]), float, count=29)
-        stamp = time.monotonic()
+        stamp = arrival
         self.st_sample = (self.q.copy(), self.dq.copy(), self.quat, self.gyro, self.remote, tau_est, stamp)
         self.t_state = stamp
         self._have.set()
@@ -1177,18 +1196,21 @@ class Task:
         log("실행 옵션:", " ".join(sys.argv[1:]) or "(없음)")
         self.kin = Kin()
         self.st_guard = None
+        self.st_field = None
+        active = getattr(args, "st_wbc", False)
         if self.from_grasp and self.live:
             try:
                 from wbc_shadow.guard import Guard
-                self.st_guard = Guard()
+                self.st_guard = Guard(field=True) if active else Guard()
                 if self.st_guard.joints.tolist() != [self.kin.m.joint(i).name for i in range(29)]:
                     self.st_guard.close()
                     raise ValueError("WBC 관절 순서 불일치")
             except Exception as exc:
-                raise Abort(f"책상 인계 WBC 검사 초기화 실패 ({exc}) · 실행 환경에서 wbc_shadow/build.sh 확인") from exc
-            log("  책상 인계 WBC 검사 사용 · 자세와 발목 지지 추정 전용")
+                builder = "build_field.sh" if active else "build.sh"
+                raise Abort(f"책상 인계 WBC 검사 초기화 실패 ({exc}) · wbc_shadow/{builder} 확인") from exc
+            log("  정지 WBC 실기 모듈 · 자동 손 개방과 보행 금지" if active else "  책상 인계 WBC 검사 사용 · 자세와 발목 지지 추정 전용")
         checked_start = getattr(args, "keep_grip", False) or self.from_grasp
-        self.rb = Robot(args.iface, self.kin, self.live, defer_commands=checked_start)
+        self.rb = Robot(args.iface, self.kin, self.live, defer_commands=checked_start, **({"field": True} if active else {}))
         time.sleep(0.3)
         self.ensure_fsm(args.fsm)
         self.kin.set_up(self.rb.up_W())
@@ -1511,6 +1533,8 @@ class Task:
             input("    Enter = 진행, Ctrl-C = 중단 > ")
 
     def guard(self):
+        if getattr(self.rb, "field_fault", None):
+            raise Abort(self.rb.field_fault)
         if self.rb.fault and (not self.recovering or getattr(self, "handle_exit_blocked", False)):
             raise Abort(self.rb.fault)
         if self.live and getattr(self, "tray_airborne", False):
@@ -3670,6 +3694,13 @@ class Task:
         if loader.is_alive() or self.st_policy is None:
             raise Abort(f"SteadyTray 시작 불가 ({self.st_error or '정책 로드 시간 초과'})")
 
+        if getattr(self.a, "st_wbc", False) and self.live:
+            from wbc_shadow.field import Stationary
+            try:
+                self.st_field = Stationary(self.st_policy, None)
+            except Exception as exc:
+                raise Abort(f"WBC 실기 모듈 준비 실패 ({exc})") from exc
+
     def plan_handoff_adjustment(self, invalid, target):
         """Move only redundant arm joints. Preserve both palm poses along the interpolation."""
         if invalid[:15].any() or not invalid[15:].any():
@@ -3785,10 +3816,15 @@ class Task:
         # q_des is the planned pose. I belongs only to the load-bearing arm servo.
         direct = self.from_grasp
         upper = self.rb.q_des[UPPER].copy()
+        field = getattr(self, "st_field", None)
+        if getattr(self.a, "st_wbc", False):
+            if field is None or not direct:
+                raise Abort("WBC 초기화 미완료")
+            field.read_grip = lambda: self.check_handles(grips, read_timeout=.15)
         h = steady_handoff.Handoff(self.rb, self.kin, self.cam, self.st_policy,
                                    back_ly=1 if self.a.st_back_ly == "positive" else -1,
                                    adjust_pose=None if direct else adjust_pose, verify_hold=verify_hold,
-                                   guard=getattr(self, "st_guard", None),
+                                   guard=getattr(self, "st_guard", None), **({"field": field} if field else {}),
                                    from_grasp=direct, preview=getattr(self.a, "st_preview", False),
                                    legs_only=getattr(self.a, "st_legs_only", False))
         if not direct and getattr(self, "st_capture_key", None) is not None:
@@ -4688,6 +4724,16 @@ class Task:
         self.rb.close(); self.hands.stop(); self.cam.stop()
         if getattr(self, "st_guard", None) is not None:
             self.st_guard.close()
+        field = getattr(self, "st_field", None)
+        if field is not None:
+            field.close()
+            try:
+                n = min(field.count, len(field.trace))
+                indices = np.arange(field.count-n, field.count) % len(field.trace)
+                np.savez(os.path.join(self.out, "steady_wbc.npz"), trace=field.trace[indices],
+                         reason=field.reason, fault=field.ctrl.fault or "", count=field.count)
+            except OSError as exc:
+                log(f"  WBC 기록 저장 실패 ({exc})")
         # Keep disk IO off the control loop and out of the put-down path.
         for name, label in (("preflight", "전환 직전"), ("transition", "전환 중·이후"), ("guard", "WBC 검사")):
             trace = getattr(self, f"st_{name}_trace", None)
@@ -4751,6 +4797,8 @@ def main():
     ap.add_argument("--st-from-grasp", action="store_true",
                     help="병이 놓인 트레이의 양손 파지 직후 별도 들기 없이 전신 SteadyTray 인계. "
                          "--handles-only --steadytray 포함. 전환 후 이동 명령 0 고정. 행거와 현장 비상정지 필요")
+    ap.add_argument("--st-wbc", action="store_true",
+                    help="실험용 정지 전신 제어 · 가까운 손잡이 1.342 kg 전용. 파지 후 60 mm 상승과 복귀, 손 유지")
     ap.add_argument("--st-preview", action="store_true",
                     help="--st-from-grasp로 실제 손잡이를 잡아 정책 검사 후 회수. 전신 제어권 전환 없음")
     pose = ap.add_mutually_exclusive_group()
@@ -4775,6 +4823,8 @@ def main():
     ap.add_argument("--grip-test", action="store_true", help="팔은 움직이지 않고 오른손만: 병을 손에 대 주면 쥐는 힘을 시험")
     ap.add_argument("--hold", type=float, default=20.0, help="터미널이 아닐 때 손잡이를 잡고 있는 시간 [s]")
     args = ap.parse_args()
+    if args.st_wbc and (not args.st_from_grasp or not args.no_walk or args.plan or args.st_ignore_pose):
+        ap.error("--st-wbc는 --st-from-grasp --no-walk 정지 시험 전용입니다")
     if args.st_preview and not args.st_from_grasp:
         ap.error("--st-preview는 --st-from-grasp와 함께 사용하세요")
     if args.st_from_grasp:

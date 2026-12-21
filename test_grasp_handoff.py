@@ -22,6 +22,18 @@ class Options(unittest.TestCase):
             B.main()
             return run.call_args.args[0]
 
+    def test_stationary_wbc_is_opt_in(self):
+        self.assertFalse(self.parse("--st-from-grasp", "--no-walk").st_wbc)
+        for args in ([], ["--no-walk"], ["--st-from-grasp"],
+                     ["--st-from-grasp","--no-walk","--plan"],
+                     ["--st-from-grasp","--no-walk","--st-legs-only"]):
+            with self.assertRaises(SystemExit):
+                self.parse("--st-wbc", *args)
+        for mode in ([], ["--st-preview"]):
+            arg = self.parse("--st-wbc", "--no-walk", "--st-from-grasp", *mode)
+            self.assertTrue(arg.st_wbc and arg.no_walk and arg.handles_only)
+            self.assertEqual(arg.st_preview, bool(mode))
+
     def test_explicit_mode_only(self):
         a = self.parse("--st-from-grasp", "--no-walk")
         self.assertTrue(a.handles_only and a.steadytray and a.no_walk and not a.st_preview)

@@ -1,4 +1,4 @@
-// Standalone read-only diagnostics. No SDK, transport or simulator step.
+// Observer and optional field controller. No SDK, transport or simulator step.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -130,4 +130,8 @@ extern "C" double ankle_budget(){ return WBC::budget; }
 
 #ifdef DESK_REPLAY
 #include "desk/replay.hpp"
+#endif
+
+#ifdef FIELD_DESK
+#include "desk/field.hpp"
 #endif

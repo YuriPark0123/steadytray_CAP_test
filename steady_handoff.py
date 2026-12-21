@@ -21,6 +21,7 @@ Sequence (all in the bottle_to_tray process, so the Revo2 hands keep their grip 
 
 Everything before ReleaseMode can fail with NotStarted: the caller then puts the tray down as before.
 """
+import gc
 import os
 import queue
 import signal
@@ -350,7 +351,12 @@ class TagObs:
 class ServiceCapture:
     """Newest standing command of Unitree's locomotion service on rt/lowcmd (ours are marked and ignored)."""
 
-    def __init__(self):
+    def __init__(self, strict=False):
+        self.strict = strict
+        self.invalid_source = False
+        if strict:
+            from unitree_sdk2py.utils.crc import CRC
+            self.crc = CRC()
         from cyclonedds.qos import Policy as DDS, Qos
         from unitree_sdk2py.core.channel import ChannelFactory
         from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_
@@ -366,9 +372,22 @@ class ServiceCapture:
         self._sub.SetReader(Qos(DDS.IgnoreLocal.Participant), self._on, 10)
 
     def _on(self, m):
-        if int(m.reserve[0]) == MARK:
-            return
         now = time.monotonic()
+        if getattr(self, "strict", False):
+            # IgnoreLocal.Participant already filters our writer. A remote
+            # copy of our marker is another controller, never our own echo.
+            try:
+                ok = (int(m.reserve[0]) != MARK and m.crc == self.crc.Crc(m)
+                      and m.mode_pr == 0 and m.mode_machine in (2,5))
+            except Exception:
+                ok = False
+            if not ok:
+                with self.lock:
+                    self.invalid_source = True
+                    self.t_any = now
+                return
+        elif int(m.reserve[0]) == MARK:
+            return
         a = np.array([[c.q, c.dq, c.kp, c.kd, c.tau, c.mode] for c in m.motor_cmd[:29]], float)
         with self.lock:
             self.t_any = now; self.n += 1
@@ -383,7 +402,7 @@ class ServiceCapture:
 
 class Handoff:
     def __init__(self, rb, kin, cam, policy, logger=log, back_ly=-1, adjust_pose=None, verify_hold=None,
-                 legs_only=False, from_grasp=False, preview=False, guard=None):
+                 legs_only=False, from_grasp=False, preview=False, guard=None, field=None):
         self.rb, self.kin, self.cam, self.P = rb, kin, cam, policy
         self.from_grasp, self.preview = from_grasp, preview
         if from_grasp and (legs_only or adjust_pose is not None):
@@ -410,6 +429,9 @@ class Handoff:
         self.recorder = None
         if guard is not None and not from_grasp:
             raise ValueError("정지 인계용 WBC는 보행 중 사용할 수 없습니다")
+        if field is not None and (not from_grasp or guard is None or legs_only):
+            raise ValueError("WBC 실기 모드는 정지 파지와 인계 검사가 필요합니다")
+        self.field, self.field_deadline = field, None
         self.guard = guard
         self.guard_trace = deque(maxlen=4000)
         self.inference_s = 0.
@@ -451,6 +473,8 @@ class Handoff:
             self.log(f"  SteadyTray 전환 전 중지 요청 ({self.stop_reason})")
             raise KeyboardInterrupt
         now = time.monotonic()
+        if self.field is not None and self.rb.field_fault:
+            raise NotStarted(self.rb.field_fault)
         if getattr(self.rb, "fault", None):
             raise NotStarted(f"팔 제어 오류 ({self.rb.fault})")
         if now - getattr(self.rb, "t_state", now) > .3:
@@ -487,7 +511,7 @@ class Handoff:
             self.log(f"  SteadyTray 물체 관측: 카메라 기준 위치 {np.round(obs[:3]*1000).astype(int).tolist()} mm"
                 + (f", 태그 크기 추정 {self.tags.size*1000:.0f} mm" if self.tags.size else ""))
         try:
-            self.svc = ServiceCapture()
+            self.svc = ServiceCapture(strict=True) if self.field is not None else ServiceCapture()
         except Exception as e:
             raise NotStarted(f"기립 명령 수신기 초기화 실패 (DDS 자기 송신 제외 필수) · {e}") from e
         t0 = time.monotonic()
@@ -580,6 +604,11 @@ class Handoff:
         if reason:
             raise NotStarted(reason)
         self._guard_packet(cmd, "prepare")
+        if self.field is not None:
+            try:
+                self.field.preflight(self, cmd)
+            except Exception as exc:
+                raise NotStarted(f"WBC 사전 검사 실패 · {exc}") from exc
         if time.monotonic() - stamp > SERVICE_FRESH_S:
             raise NotStarted("검사 중 기립 명령 지연")
         return cmd
@@ -890,7 +919,14 @@ class Handoff:
             c.kp = float(kp[i]); c.kd = float(kd[i]); c.tau = float(tau[i])
         m.reserve[0] = MARK
         m.crc = self._crc.Crc(m)
-        return self.pub.Write(m)
+        if self.field_deadline is not None:
+            # Recheck after serialization and CRC, immediately before Write.
+            if (not self.released or self._check_stop() or self.rb.fault or self.rb.field_fault
+                    or time.monotonic()-self.svc.snapshot()[2] <= SERVICE_GONE_S
+                    or time.monotonic() >= self.field_deadline):
+                return False
+        sent = self.pub.Write(m)
+        return (sent is True) if self.field is not None else sent
 
     def _damp(self, why):
         self.log(f"⛔ SteadyTray 정지: {why} -> 전 관절 감쇠 (손은 계속 쥠)")
@@ -953,6 +989,8 @@ class Handoff:
             return self._run(upper_hold, on_switch)
         finally:
             try:
+                if self.field is not None:
+                    self.field.close()
                 if self.worker is not None:
                     self.requests.put_nowait(None)
                     self.worker.join(timeout=.2)
@@ -965,11 +1003,20 @@ class Handoff:
                 if main:
                     signal.signal(signal.SIGINT, old)
 
+    def _start_field_monitor(self):
+        if self.field is not None:
+            try:
+                self.field.start_monitor()
+                gc.collect()  # pay the full collection cost before checking release
+            except Exception as exc:
+                raise NotStarted(f"WBC 파지 확인 실패 · {exc}") from exc
+
     def _run(self, upper_hold, on_switch):
         if self.preview:
             # The diagnostic path never constructs a lowcmd publisher or a release worker.
             self.prepare(upper_hold)
             self._await_ready()
+            self._start_field_monitor()
             self._preflight()
             self._check_release_support()
             return "preview"
@@ -984,6 +1031,7 @@ class Handoff:
         self.msg.mode_machine, self.msg.mode_pr = mm, mpr
         self.pub = ChannelPublisher("rt/lowcmd", LowCmd_); self.pub.Init()
         self._await_ready()
+        self._start_field_monitor()
         self._preflight()
         last_cmd = self._check_release_support()
         if self.tags and self.tags.latest()[1] > TAG_MAX_AGE:
@@ -1009,7 +1057,7 @@ class Handoff:
                     why = self.stop_reason
                     break
                 if hold is None:
-                    cmd, t_stand, t_any, *_ = self.svc.snapshot()
+                    cmd, t_stand, t_any, machine, mode = self.svc.snapshot()
                     gone = now - t_any > SERVICE_GONE_S
                     if not self._valid_hold(cmd):
                         self.stop_reason = self.stop_reason or "기립 명령 이상"
@@ -1076,6 +1124,10 @@ class Handoff:
                         return "전환 후 다른 제어기 송신 감지 · 송신 중단"
                     if self.stop_reason and not gone:
                         raise RuntimeError(self.stop_reason)
+                    if self.field is not None:
+                        self.field.sensors(self)
+                        if machine != self.rb.field_machine or mode != 0 or not np.all(cmd[:, 5] == 1):
+                            raise RuntimeError("기립 모터 모드 변경")
                     self._guard_packet(cmd, "mirror")
                     if self._publish(cmd[:, 0], cmd[:, 2], cmd[:, 3], cmd[:, 4], cmd[:, 1]) is False:
                         raise RuntimeError("기립 명령 복제 송신 실패")
@@ -1087,6 +1139,9 @@ class Handoff:
                 else:
                     if time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
                         return "전환 후 다른 제어기 송신 감지 · 송신 중단"
+                    if self.field is not None:
+                        why = self.field.run(self, hold)
+                        break
                     t = now - t_hold - HOLD_S
                     wl = float(np.clip(t / LEG_BLEND_S, 0, 1))
                     wa = float(np.clip(t / ARM_BLEND_S, 0, 1))
@@ -1167,5 +1222,7 @@ class Handoff:
         if not self.released or time.monotonic() - self.svc.snapshot()[2] <= SERVICE_GONE_S:
             self.log("제어권 불확실 · 감쇠 송신 안 함")
             return why
+        if self.field is not None and self.field.reason:
+            why = f"{self.field.reason} · {why}"
         self._damp(why)
         return why

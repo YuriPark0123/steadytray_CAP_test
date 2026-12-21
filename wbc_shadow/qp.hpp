@@ -174,7 +174,7 @@ struct WBC {
         double hand_dz=0.;
 #if mjVERSION_HEADER == 326
         mj_fullM(m,M,d->qM);
-#elif mjVERSION_HEADER == 4001000 && defined(DESK_REPLAY)
+#elif mjVERSION_HEADER == 4001000 && (defined(DESK_REPLAY) || defined(FIELD_DESK))
         mj_fullM(m,d,M);
 #else
 #error Unsupported MuJoCo version for this build

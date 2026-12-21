@@ -13,8 +13,8 @@ class Refused(RuntimeError):
 
 class Guard:
     """One owner at a time. Preflight, final RPC check, then the publisher."""
-    def __init__(self, *, library=None):
-        self.observer = Observer(True, .65, True, library=library)
+    def __init__(self, *, library=None, field=False):
+        self.observer = Observer(True, .65, True, library=library, field=field)
         self.joints = self.observer.joints
         try:
             self._project = self.observer.lib.guard_projection_v2
@@ -45,7 +45,7 @@ class Guard:
             self.fault = f"WBC 인계 거부 · {exc}"
             raise Refused(self.fault) from exc
 
-    def _check(self, sample, packet, now, tag_age, policy_age):
+    def _sample(self, sample, packet, now, tag_age, policy_age):
         q, dq, quat, gyro, _, tau, stamp = sample
         age = now - stamp
         self.metrics[:3] = age, tag_age, policy_age
@@ -87,6 +87,13 @@ class Guard:
             self.metrics[4] = np.rad2deg(np.linalg.norm(delta - (total-self.window[0][3])))
             if self.metrics[4] > .6:
                 raise Refused("IMU 자세와 각속도 불일치")
+        self.last, self.last_imu = stamp, self.metrics[4]
+        self.last_state[:] = x
+        return dt
+
+    def _check(self, sample, packet, now, tag_age, policy_age):
+        dt = self._sample(sample, packet, now, tag_age, policy_age)
+        x = self.x
         code = self._project(self.observer.handle, x, dt, self.pd, self.metrics)
         if code == 5:
             raise Refused("발목 PD 명령 18 Nm 이상")
@@ -100,5 +107,3 @@ class Guard:
         budget = self.observer.ankle_budget
         if self.metrics[7] >= budget or self.metrics[8] >= budget-1e-6:
             raise Refused(f"발목 WBC 예상 토크 {self.metrics[7]:.2f} Nm · 18 Nm 여유 부족")
-        self.last, self.last_imu = stamp, self.metrics[4]
-        self.last_state[:] = x

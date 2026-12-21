@@ -18,9 +18,9 @@ LABELS=['projection','invalid input','support uncertain','infeasible QP','effort
 PAYLOAD=1.342
 
 
-def check_abi(lib, *, replay):
+def check_abi(lib, *, replay, field=False):
     expected = {'3.2.6': 326, '4.1.0': 4001000}.get(mj.__version__)
-    if not expected or (not replay and mj.__version__ != '3.2.6'):
+    if not expected or (not (field or replay) and mj.__version__ != '3.2.6'):
         raise ValueError('Unsupported MuJoCo version for this mode')
     try:
         version = lib.observer_mj_version
@@ -30,14 +30,16 @@ def check_abi(lib, *, replay):
     version.restype = C.c_int
     if version() != expected or mj.mj_version() != expected or mj.mj_versionString() != mj.__version__:
         raise ValueError('MuJoCo ABI mismatch')
+    if field and (replay or not hasattr(lib, 'field_step')):
+        raise ValueError('Expected field controller build')
     if replay and not hasattr(lib, 'replay_desk'):
         raise ValueError('Expected an offline replay library')
 
 
 class Observer:
-    def __init__(self,payload,pitch_fraction=0.,reserve=False,*,library=None):
-        self.lib=C.CDLL(str(library or HERE/'observer.so'))
-        check_abi(self.lib, replay=library is not None)
+    def __init__(self,payload,pitch_fraction=0.,reserve=False,*,library=None,field=False):
+        self.lib=C.CDLL(str(library or HERE/('desk_controller.so' if field else 'observer.so')))
+        check_abi(self.lib, replay=library is not None, field=field)
         self.m=mj.MjModel.from_xml_path(str(HERE/'model.xml'))
         self.d=mj.MjData(self.m)
         with np.load(HERE/'config.npz',allow_pickle=False) as f:

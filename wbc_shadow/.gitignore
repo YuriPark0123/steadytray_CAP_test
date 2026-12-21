@@ -1,0 +1,4 @@
+*.so
+*.npz
+!config.npz
+__pycache__/

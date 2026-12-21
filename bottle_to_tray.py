@@ -1181,7 +1181,7 @@ class Task:
             try:
                 from wbc_shadow.guard import Guard
                 self.st_guard = Guard()
-                if self.st_guard.raw.joints.tolist() != [self.kin.m.joint(i).name for i in range(29)]:
+                if self.st_guard.joints.tolist() != [self.kin.m.joint(i).name for i in range(29)]:
                     self.st_guard.close()
                     raise ValueError("WBC 관절 순서 불일치")
             except Exception as exc:

@@ -14,23 +14,26 @@ class Refused(RuntimeError):
 class Guard:
     """One owner at a time. Preflight, final RPC check, then the publisher."""
     def __init__(self, *, library=None):
-        self.raw = Observer(True, .65, library=library)
+        self.observer = Observer(True, .65, True, library=library)
+        self.joints = self.observer.joints
         try:
-            self.reserve = Observer(True, .65, True, library=library)
+            self._project = self.observer.lib.guard_projection_v2
+            def buf(shape):
+                return np.ctypeslib.ndpointer(dtype=np.float64, shape=shape, flags=('C_CONTIGUOUS','ALIGNED'))
+            self._project.argtypes = [C.c_void_p, buf((94,)), C.c_double, buf((29,5)), buf((10,))]
+            self._project.restype = C.c_int
         except Exception:
-            self.raw.close()
+            self.observer.close()
             raise
-        for obs in (self.raw, self.reserve):
-            buf = np.ctypeslib.ndpointer(dtype=np.float64, ndim=1, flags='C_CONTIGUOUS')
-            obs.lib.reproject_packet.argtypes = [C.c_void_p, buf, buf]
-            obs.lib.reproject_packet.restype = C.c_int
+        self.x = np.empty(94)
+        self.pd = np.empty((29,5))
+        self.last_state = np.empty(94)
         self.origin = self.last = self.fault = None
         self.window = deque()
         self.metrics = np.full(10, np.nan)
 
     def close(self):
-        self.raw.close()
-        self.reserve.close()
+        self.observer.close()
 
     def check(self, sample, packet, now, tag_age, policy_age):
         if self.fault:
@@ -55,15 +58,14 @@ class Guard:
         dt = .002 if self.last is None else stamp - self.last
         if not 0 <= dt <= .050:
             raise Refused("상태 시각 역행 또는 관측 공백")
-        x = np.concatenate((q, dq, tau, quat, gyro))
-        pd = np.asarray(packet)[:, :5]
-        if (np.any(pd[:, 2:4] < 0) or x.shape != (94,) or pd.shape != (29, 5) or not np.isfinite(x).all()
-                or not np.isfinite(pd).all() or abs(np.linalg.norm(quat)-1) > .01):
+        if (q.shape != (29,) or dq.shape != (29,) or tau.shape != (29,)
+                or quat.shape != (4,) or gyro.shape != (3,) or packet.shape not in ((29,5), (29,6))):
             raise Refused("관절·IMU·명령 입력 이상")
-        effort = pd[:, 2]*(pd[:, 0]-q) + pd[:, 3]*(pd[:, 1]-dq) + pd[:, 4]
-        self.metrics[3] = max(abs(effort[4]), abs(effort[10]))
-        if self.metrics[3] >= self.raw.ankle_budget:
-            raise Refused("발목 PD 명령 18 Nm 이상")
+        x = self.x
+        x[:29], x[29:58], x[58:87], x[87:91], x[91:] = q, dq, tau, quat, gyro
+        self.pd[:] = packet[:, :5]
+        if not .99 <= np.linalg.norm(quat) <= 1.01 or not np.isfinite(gyro).all():
+            raise Refused("IMU 입력 이상")
         # Recheck PD for every candidate, even when no new state has arrived.
         # Don't advance the force filter or integrate a duplicate measurement.
         if dt == 0:
@@ -77,7 +79,7 @@ class Guard:
             else:
                 total = np.zeros(3)
             unit = quat / np.linalg.norm(quat)
-            self.window.append((stamp, unit, gyro, total))
+            self.window.append((stamp, unit, gyro.copy(), total))
             while stamp - self.window[0][0] > .050:
                 self.window.popleft()
             delta = np.empty(3)
@@ -85,22 +87,18 @@ class Guard:
             self.metrics[4] = np.rad2deg(np.linalg.norm(delta - (total-self.window[0][3])))
             if self.metrics[4] > .6:
                 raise Refused("IMU 자세와 각속도 불일치")
-        for index, obs in enumerate((self.raw, self.reserve)):
-            if dt:
-                code, y = obs.step(x, dt, pd)
-            else:
-                y = np.full(41, np.nan)
-                code = obs.lib.reproject_packet(obs.handle, effort, y)
-            if code or not np.isfinite(y).all() or not y[3]:
-                raise Refused(f"양발 지지·자세 계산 실패 ({code})")
-            if self.origin is None:
-                self.origin = y[10:12].copy()
-            drift = y[10:12] - self.origin
-            self.metrics[5:7] = drift
-            if np.any(abs(drift) > [.040, .035]):
-                raise Refused("골반 변위 초과")
-            self.metrics[7+index] = max(abs(y[16]), abs(y[22]))
-            self.metrics[9] = min(y[0], y[1])
-        if self.metrics[7] >= self.raw.ankle_budget or self.metrics[8] >= self.raw.ankle_budget-1e-6:
+        code = self._project(self.observer.handle, x, dt, self.pd, self.metrics)
+        if code == 5:
+            raise Refused("발목 PD 명령 18 Nm 이상")
+        if code:
+            raise Refused(f"양발 지지·자세 계산 실패 ({code})")
+        if self.origin is None:
+            self.origin = self.metrics[5:7].copy()
+        self.metrics[5:7] -= self.origin
+        if abs(self.metrics[5]) > .040 or abs(self.metrics[6]) > .035:
+            raise Refused("골반 변위 초과")
+        budget = self.observer.ankle_budget
+        if self.metrics[7] >= budget or self.metrics[8] >= budget-1e-6:
             raise Refused(f"발목 WBC 예상 토크 {self.metrics[7]:.2f} Nm · 18 Nm 여유 부족")
-        self.last, self.last_state, self.last_imu = stamp, x, self.metrics[4]
+        self.last, self.last_imu = stamp, self.metrics[4]
+        self.last_state[:] = x

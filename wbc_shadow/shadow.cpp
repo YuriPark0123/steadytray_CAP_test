@@ -39,7 +39,7 @@ static int project(Observer *o,const double *data,double dt,double *out,const do
     auto d=o->d;
     auto &c=o->c;
     // Re-evaluate a changed PD proposal without integrating the same
-    // LowState twice. Only reproject_packet can request this path.
+    // LowState twice. Only a repeat of the same measurement uses this path.
     if(data ? !e.update(sample,dt) : (!prior || !o->w || !e.both)) return 1;
     copy_n(e.f,2,out);
     out[2]=e.spread;
@@ -90,9 +90,33 @@ extern "C" int observe_packet(Observer *o,const double *data,double dt,double *o
     return project(o,data,dt,out,prior);
 }
 
-extern "C" int reproject_packet(Observer *o,const double *prior,double *out){
-    for(int i=0;i<29;i++) if(!isfinite(prior[i])) return 1;
-    return project(o,nullptr,0.,out,prior);
+// Read-only veto. The reserve solver preserves the raw ankle demand before
+// any redistribution. Compute state estimation and the initial QP just once.
+// No torque vector is returned to the publisher.
+extern "C" int guard_projection_v2(Observer *o,const double *x,double dt,const double *pd,
+                                     double *metrics){
+    if(!o || !o->reserve || !o->loaded || !(dt>=0. && dt<=.050)) return 1;
+    for(int i=0;i<94;i++) if(!isfinite(x[i])) return 1;
+    if(abs(mju_norm(x+87,4)-1.)>.01) return 1;
+    double prior[29], out[41];
+    for(int i=0;i<29;i++){
+        const double *p=pd+5*i;
+        if(!(p[2]>=0. && p[3]>=0.)) return 1;
+        prior[i]=p[2]*(p[0]-x[i])+p[3]*(p[1]-x[i+29])+p[4];
+        if(!isfinite(prior[i])) return 1;
+    }
+    metrics[3]=max(abs(prior[4]),abs(prior[10]));
+    if(metrics[3]>=WBC::budget) return 5;
+    const int code=project(o,dt>0.?x:nullptr,dt,out,prior);
+    if(code) return code;
+    for(double v:out) if(!isfinite(v)) return 1;
+    if(!out[3]) return 2;
+    metrics[5]=out[10];
+    metrics[6]=out[11];
+    metrics[7]=max(abs(o->w->ankle_demand[0]),abs(o->w->ankle_demand[1]));
+    metrics[8]=max(abs(out[16]),abs(out[22]));
+    metrics[9]=min(out[0],out[1]);
+    return 0;
 }
 
 extern "C" void set_reserve(Observer *o,int enabled){ o->reserve=enabled!=0; }

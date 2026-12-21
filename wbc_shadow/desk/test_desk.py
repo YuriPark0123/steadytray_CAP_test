@@ -59,3 +59,67 @@ class DeskTests(unittest.TestCase):
         self.assertFalse(result['authorized'])
         self.assertEqual(result['accepted_prefix'], 40)
         self.assertIn('발목 WBC',result['stop'])
+
+    def test_single_pass_matches_two_independent_projections(self):
+        from ..guard import Guard, Refused
+        from ..observe import Observer
+        for fname in ('steady_preflight.npz', 'steady_transition.npz'):
+            with self.subTest(file=fname):
+                source = ROOT.parents[1] / 'logs/1221_195216' / fname
+                g = Guard(library=self.lib)
+                self.addCleanup(g.close)
+                original = Observer(True, .65, False, library=self.lib)
+                reserve = Observer(True, .65, True, library=self.lib)
+                self.addCleanup(original.close)
+                self.addCleanup(reserve.close)
+                with np.load(source, allow_pickle=False) as f:
+                    packets = f['command'] if 'command' in f else f['standing_pd']
+                    rows = [f[key] for key in ('q','dq','tau_est','quat','gyro','time')]
+                last = None
+                for i,(q,dq,tau,quat,gyro,t) in enumerate(zip(*rows)):
+                    sample = (q,dq,quat,gyro,None,tau,t)
+                    pd = packets[i][:,:5]
+                    x = np.concatenate((q,dq,tau,quat,gyro))
+                    dt = .002 if last is None else t-last
+                    last = t
+                    projections = []
+                    for ref in (original, reserve):
+                        code, y = ref.step(x, dt, pd)
+                        self.assertEqual(code, 0)
+                        projections.append(abs(y[[16,22]]).max())
+                    if not i:
+                        origin = y[10:12].copy()
+                    refusal = projections[0]>=18 or projections[1]>=18-1e-6
+                    if refusal:
+                        with self.assertRaisesRegex(Refused, '발목 WBC'):
+                            g.check(sample, pd, t, 0., 0.)
+                    else:
+                        g.check(sample, pd, t, 0., 0.)
+                    np.testing.assert_allclose(g.metrics[5:10],
+                        [*(y[10:12]-origin), *projections, min(y[:2])], rtol=0, atol=1e-9)
+                    if refusal:
+                        break
+                self.assertEqual(i, 40 if fname=='steady_transition.npz' else 31)
+
+    def test_reject_invalid_proposal_and_mutated_duplicate(self):
+        from ..guard import Guard, Refused
+        path = ROOT.parents[1] / 'logs/1221_195216/steady_preflight.npz'
+        with np.load(path, allow_pickle=False) as f:
+            pd = f['standing_pd'][0].copy()
+            q,dq,tau,quat,gyro = [f[key][0] for key in ('q','dq','tau_est','quat','gyro')]
+        sample = (q,dq,quat,gyro,None,tau,1.)
+        for column, bad in enumerate([np.nan, np.inf, -1., -1., np.inf]):
+            guard = Guard(library=self.lib)
+            self.addCleanup(guard.close)
+            proposal = pd.copy()
+            proposal[14,column] = bad
+            with self.assertRaises(Refused):
+                guard.check(sample, proposal, 1., 0., 0.)
+            with self.assertRaises(Refused):
+                guard.check(sample, pd, 1., 0., 0.)
+        guard = Guard(library=self.lib)
+        self.addCleanup(guard.close)
+        guard.check(sample, pd, 1., 0., 0.)
+        q[0] += .001
+        with self.assertRaisesRegex(Refused, '같은 시각'):
+            guard.check(sample, pd, 1.001, 0., 0.)

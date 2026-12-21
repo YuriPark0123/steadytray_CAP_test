@@ -57,6 +57,43 @@ def guard_timing(path, libpath):
     return np.array(elapsed)
 
 
+def paced_guard(path, libpath):
+    # Same 32 synchronized pairs as guard_timing. Pace the CPU work at
+    # 500 Hz while preserving the original sensor dt inside the estimator.
+    # Each pass has its own anchor and a separate start time.
+    with np.load(path, allow_pickle=False) as f:
+        fields = [f[k] for k in ('q', 'dq', 'quat', 'gyro', 'tau_est')]
+        packets, stamps, tags = f['standing_pd'], f['time'], f['tag_age']
+    samples = [(q, dq, quat, gyro, None, tau, t)
+               for q, dq, quat, gyro, tau, t in zip(*fields, stamps)]
+    timings = np.zeros((50, len(stamps), 3))
+    clock = time.perf_counter_ns
+    for batch in timings:
+        g = Guard(library=libpath)
+        try:
+            due = clock() + 2_000_000
+            for i, sample in enumerate(samples):
+                while clock() < due:
+                    pass
+                start = clock()
+                cpu = time.thread_time_ns()
+                g.check(sample, packets[i], stamps[i], tags[i], 0.)
+                used = time.thread_time_ns() - cpu
+                end = clock()
+                batch[i] = (start-due, end-start, used)
+                due += 2_000_000
+        finally:
+            g.close()
+    wake, work, cpu = timings.reshape(-1, 3).T / 1000.
+    total = wake+work
+    worst = int(total.argmax())
+    return dict(paced_n=len(total), paced_missed=int((total>=2000).sum()),
+                paced_max_us=round(float(total[worst]), 1),
+                worst_wake_us=round(float(wake[worst]), 1),
+                worst_work_us=round(float(work[worst]), 1),
+                worst_cpu_us=round(float(cpu[worst]), 1))
+
+
 def main(libpath):
     with np.load(ROOT / 'reference.npz', allow_pickle=False) as f:
         x, mm, lag = f['inputs'], float(f['mm']), int(f['lag'])
@@ -75,7 +112,10 @@ def main(libpath):
     spin_delay = spin[:,0]+spin[:,1]
     wake, cost, err = stats.T
     delay = cost+wake
-    report = dict(deploy_env=os.getenv('DESK_DEPLOY_ENV', 'unknown'),
+    paced = paced_guard(field / 'steady_preflight.npz', libpath)
+    report = dict(version=2, deploy_status=os.getenv('DESK_DEPLOY_STATUS', 'unknown'),
+                  bench_env=Path(sys.executable).parent.parent.name, guard_n=len(guard),
+                  **paced, deploy_env=os.getenv('DESK_DEPLOY_ENV', 'unknown'),
                   guard_p99_us=round(float(np.percentile(guard,99)),1),
                   guard_max_us=round(float(guard.max()),1),
                   guard_over_2ms=int((guard>=2000).sum()),

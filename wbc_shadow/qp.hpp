@@ -288,7 +288,12 @@ struct WBC {
                     s.h[row]=min(s.h[row],min(budget,mixed_bound)-sign*bias[6+i]);
                 }
             }
-            if(reallocated && !s.solve(x)) return false;
+            if(reallocated){
+                // Retain the original all-joint validation even when a second
+                // solve replaces the first solution before the caller sees it.
+                for(int i=0;i<29;i++) if(!(abs(value(i))<=c.limit[i]+1.e-6)) return false;
+                if(!s.solve(x)) return false;
+            }
             for(int i:{4,10}){
                 if(!(abs(value(i))<=budget+1.e-6 &&
                      abs(blend*value(i)+(1.-blend)*policy[i])<=budget+1.e-6)) return false;

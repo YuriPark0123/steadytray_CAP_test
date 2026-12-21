@@ -4,18 +4,40 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 deploy="$HOME/miniforge3/envs/g1_deploy_real/bin/python"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
-py=""
+# Report why the deployment interpreter was skipped. Never install packages
+# or mix two environments in the same process.
+probe(){
+    if [[ ! -x "$1" ]]; then printf '%s' missing_python; return; fi
+    "$1" - <<'PYTHON'
+try:
+    import numpy
+    import mujoco
+except ModuleNotFoundError as exc:
+    print("missing_" + str(exc.name))
+except Exception as exc:
+    print("import_" + type(exc).__name__)
+else:
+    print("ok" if mujoco.__version__ == "3.2.6" else "mujoco_" + mujoco.__version__)
+PYTHON
+}
+deploy_status=$(probe "$deploy") || deploy_status=python_failed
+export DESK_DEPLOY_STATUS="$deploy_status"
 export DESK_DEPLOY_ENV=unavailable
-for candidate in "${DESK_PYTHON:-$deploy}" "$HOME/miniforge3/envs/g1_deploy/bin/python"; do
-    if [[ -x "$candidate" ]] && "$candidate" -c 'import numpy,mujoco,sys; sys.exit(mujoco.__version__!="3.2.6")' 2>/dev/null; then
-        py=$candidate
-        if [[ $py == "$deploy" ]]; then export DESK_DEPLOY_ENV=matched; fi
-        break
-    fi
-    if [[ -n ${DESK_PYTHON:-} ]]; then break; fi
-done
-if [[ -z $py ]]; then
-    echo "DESK_CHECK missing MuJoCo 3.2.6 or NumPy in selected Python" >&2
+if [[ -n ${DESK_PYTHON:-} ]]; then
+    py=$DESK_PYTHON
+elif [[ $deploy_status == ok ]]; then
+    py=$deploy
+else
+    py="$HOME/miniforge3/envs/g1_deploy/bin/python"
+fi
+if [[ "$py" == "$deploy" ]]; then
+    status=$deploy_status
+    export DESK_DEPLOY_ENV=matched
+else
+    status=$(probe "$py") || status=python_failed
+fi
+if [[ $status != ok ]]; then
+    echo "DESK_CHECK v2 deploy=$deploy_status selected=$status" >&2
     exit 2
 fi
 trap 'echo "DESK_CHECK failed line=$LINENO python=$py" >&2' ERR

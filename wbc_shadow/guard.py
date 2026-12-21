@@ -13,10 +13,10 @@ class Refused(RuntimeError):
 
 class Guard:
     """One owner at a time. Preflight, final RPC check, then the publisher."""
-    def __init__(self):
-        self.raw = Observer(True, .65)
+    def __init__(self, *, library=None):
+        self.raw = Observer(True, .65, library=library)
         try:
-            self.reserve = Observer(True, .65, True)
+            self.reserve = Observer(True, .65, True, library=library)
         except Exception:
             self.raw.close()
             raise

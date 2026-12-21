@@ -19,7 +19,7 @@ PAYLOAD=1.342
 
 
 class Observer:
-    def __init__(self,payload,pitch_fraction=0.,reserve=False):
+    def __init__(self,payload,pitch_fraction=0.,reserve=False,*,library=None):
         self.m=mj.MjModel.from_xml_path(str(HERE/'model.xml'))
         self.d=mj.MjData(self.m)
         with np.load(HERE/'config.npz',allow_pickle=False) as f:
@@ -30,7 +30,7 @@ class Observer:
         if len(self.joints)!=29 or [self.m.joint(str(s)).qposadr[0] for s in self.joints]!=[
                 j+7+11*(j>=22) for j in range(29)]:
             raise ValueError('unexpected joint order')
-        self.lib=C.CDLL(str(HERE/'observer.so'))
+        self.lib=C.CDLL(str(library or HERE/'observer.so'))
         buf=np.ctypeslib.ndpointer(dtype=np.float64,ndim=1,flags='C_CONTIGUOUS')
         self.lib.create.argtypes=[C.c_void_p,C.c_void_p,C.c_char_p,C.c_size_t]
         self.lib.create.restype=C.c_void_p

@@ -7,7 +7,7 @@ struct Sensing {
     int mode;
     const double *trace;
     double zero[3]{}, truth[3]{},com[3]{},real[3]{};
-    Sample history[5]{};
+    Sample history[5]{}, latest{};
     uint32_t seed=541;
     double noise(){
         seed=1664525u*seed+1013904223u;
@@ -56,7 +56,8 @@ struct Sensing {
         }
         if(mode==5 && k==1500) s.quat[0]=NAN;
         auto start=ns();
-        if(!e.update(mode==6?measured:history[max(0,k-(mode==3?1:mode==4?2:0))%5],.002)) return false;
+        latest=mode==6?measured:history[max(0,k-(mode==3?1:mode==4?2:0))%5];
+        if(!e.update(latest,.002)) return false;
         log[0]=(ns()-start)*1e-6;
         auto p=e.d;
         if(k==1300){

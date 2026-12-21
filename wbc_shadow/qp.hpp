@@ -156,6 +156,8 @@ struct WBC {
     bool settle_before_walk=false;
     // Optional double-support guard. The original solution remains visible.
     bool reserve=false;
+    bool desk_support=false;
+    double seating=0.,hold_share=0.,hold_pd[29]{};
     double ankle_demand[2]{};
     bool reallocated=false;
     static constexpr double soft=17.5, budget=18.;
@@ -169,6 +171,7 @@ struct WBC {
         double t=k*.002,z=c.height*ease((t-.15)/1.6);
         double estimated=9.81*(m->body_mass[c.tray]+m->body_mass[c.obj])*ease((t-.15)/.65);
         const auto center=d->xpos+3*c.tray;
+        double hand_dz=0.;
         mj_fullM(m,M,d->qM);
         mj_jacSubtreeCom(m,d,*C,c.pelvis);
         for(int i=0;i<2;i++){
@@ -176,6 +179,7 @@ struct WBC {
             double point[3]={p[0],p[1],0.},rv[3];
             mj_jac(m,d,J[6*i],J[6*i+3],point,c.feet[i]);
             mj_jac(m,d,*L,nullptr,center,c.hands[i]);
+            if(desk_support) hand_dz+=.5*mju_dot(L[2],d->qvel,NV);
             for(int j=0;j<35;j++) load[j]+=.5*L[2][idx[j]];
             rotvec(rv,d->xmat+9*c.feet[i]);
             rv[2]-=yaw[i];
@@ -241,6 +245,13 @@ struct WBC {
             double p=c.kp[i]*(goal[i]-d->qpos[c.q[i]])-c.kd[i]*d->qvel[c.v[i]]
                 +d->qfrc_bias[c.v[i]]+load[6+i]*estimated;
             if(i>=15) p+=load[6+i]*clamp(350*(z-center[2]+z0),-7.,7.);
+            if(desk_support){
+                if(i>=15){
+                    double damping=clamp(75.*hand_dz,-4.,4.)*ease((k-875)/125.);
+                    p-=(seating+damping)*load[6+i];
+                }
+                p+=hold_share*(hold_pd[i]-p);
+            }
             s.task(dyn[6+i],p-bias[6+i],4);
         }
         Row a{};
@@ -252,6 +263,7 @@ struct WBC {
             int row=22+i+j*29,sign=j?-1:1;
             for(int l=0;l<N;l++) s.G[row][l]=sign*dyn[i+6][l];
             double limit=policy && (i==4 || i==10)?min(19.,c.limit[i]):c.limit[i];
+            if(desk_support && !policy && (i==4 || i==10)) limit=min(limit,17.25);
             s.h[row]=limit-sign*bias[6+i];
         }
         Row x;

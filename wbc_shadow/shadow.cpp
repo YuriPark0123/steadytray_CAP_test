@@ -97,3 +97,7 @@ extern "C" int reproject_packet(Observer *o,const double *prior,double *out){
 
 extern "C" void set_reserve(Observer *o,int enabled){ o->reserve=enabled!=0; }
 extern "C" double ankle_budget(){ return WBC::budget; }
+
+#ifdef DESK_REPLAY
+#include "desk/replay.hpp"
+#endif

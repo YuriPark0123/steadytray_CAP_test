@@ -47,7 +47,7 @@ def native():
     head = [C.POINTER(Config),C.c_void_p,C.c_void_p]
     ptr = np.ctypeslib.ndpointer(dtype=np.float64,flags='C_CONTIGUOUS')
     lib.first_torque.argtypes = head+[ptr]
-    lib.run_loop.argtypes = head+[C.POINTER(C.c_int),C.c_int,C.c_double,ptr,ptr,C.POINTER(C.c_int),C.c_int,ptr,C.c_int,C.c_int,C.c_double,ptr,C.c_double,C.c_int,C.c_int,C.c_int]
+    lib.run_loop_desk_v1.argtypes = head+[C.POINTER(C.c_int),C.c_int,C.c_double,ptr,ptr,C.POINTER(C.c_int),C.c_int,ptr,C.c_int,C.c_int,C.c_double,ptr,C.c_double,C.c_int,C.c_int,C.c_int,C.c_int,ptr]
     return lib
 
 
@@ -60,7 +60,7 @@ def spawn(ctx,cpu,target,*args):
 
 
 def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False,command_lag=0,
-            fraction=0.,capture='222043',offset=0.,bias_deg=0.,initial_pitch=0.,continuity=0.,fade=False,backup=None,walk_tick=2600,delay_ms=30,reserve=False):
+            fraction=0.,capture='222043',offset=0.,bias_deg=0.,initial_pitch=0.,continuity=0.,fade=False,backup=None,walk_tick=2600,delay_ms=30,reserve=False,desk=False):
     if sensors=='field':
         from trace_inputs import trace_inputs
         trace=trace_inputs(capture,offset,bias_deg)
@@ -106,7 +106,7 @@ def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False
         frames = ctx.RawArray("B",640*480*4)
         children.append(spawn(ctx,cpus[4],recorder,video,frames))
         rec = children[0][1]
-        children.append(spawn(ctx,cpus[1],serve,policy,{'policy':200,'after-policy':1500,'blend-policy':1350,'walk-policy':walk_tick,'both-policy':walk_tick}.get(fault,-1),delay_ms))
+        children.append(spawn(ctx,cpus[1],serve,policy,{'policy':200,'after-policy':1500,'before-policy':1290,'blend-policy':1350,'walk-policy':walk_tick,'both-policy':walk_tick}.get(fault,-1),delay_ms))
         children.append(spawn(ctx,cpus[2],serve,wrist,r,cfg.height,sensors!="truth"))
         # The camera sends video through the parent end of the recorder socket.
         if rec.recv(32,5)!=b'ready':
@@ -129,7 +129,9 @@ def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False
         obs = np.zeros((4426,17))
         obs.fill(0.)
         mode = MODES.index(sensors)
-        status = lib.run_loop(*args,fds,task=='back',assist,log,poses,C.byref(count),mode,obs,int(recover),command_lag,fraction,trace,continuity,int(fade),int(backup is not None),int(reserve))
+        frames_log=np.zeros((4426,211) if desk else (1,211))
+        frames_log.fill(0.)
+        status = lib.run_loop_desk_v1(*args,fds,task=='back',assist,log,poses,C.byref(count),mode,obs,int(recover),command_lag,fraction,trace,continuity,int(fade),int(backup is not None),int(reserve),int(desk),frames_log)
         print(name,'status',status,'rows',count.value,flush=True)
     finally:
         for child,sock in reversed(children):
@@ -145,6 +147,7 @@ def episode(scene,task,folder,cpus,fault,assist=0.,sensors="truth",recover=False
         r.close()
     n = count.value
     np.savez_compressed(folder/(name+'.npz'),log=log[:n],qpos=poses[:(n+9)//10],status=status,
+                        desk=desk,bridge=frames_log[:max(0,n-1)] if desk else np.zeros(0),
                         backup=-1 if backup is None else backup,backup_ms=10,walk_seconds=3.2 if 'STEADY_SIM_WALK_32' in os.environ else (3.4 if backup is not None and 'STEADY_SIM_EXTEND_PLATEAU' in os.environ else 3.),
                         walk_tick=walk_tick,delay_ms=delay_ms,reserve=reserve,
                         fade=fade,continuity=continuity,initial_pitch=initial_pitch,pitch_fraction=fraction,capture=capture,offset=offset,bias_deg=bias_deg,
@@ -160,7 +163,7 @@ if __name__=='__main__':
     parser.add_argument('task',choices=['stand','back'])
     parser.add_argument('--cpus',type=int,nargs=5,default=[2,4,6,8,16])
     parser.add_argument('--out',type=Path,default=ROOT/'results')
-    parser.add_argument('--fault',choices=['policy','camera','after-policy','after-camera','blend-policy','blend-camera','walk-policy','both-policy','standby-policy','walk-camera','pitch-up','pitch-down'])
+    parser.add_argument('--fault',choices=['policy','camera','after-policy','after-camera','before-policy','blend-policy','blend-camera','walk-policy','both-policy','standby-policy','walk-camera','pitch-up','pitch-down'])
     parser.add_argument('--assist',type=float,default=float(os.getenv("STEADY_SIM_ASSIST","0.")))
     parser.add_argument('--sensors',choices=MODES,default=os.getenv('STEADY_SIM_SENSORS','truth'))
     parser.add_argument('--recover',action='store_true')
@@ -181,7 +184,11 @@ if __name__=='__main__':
     parser.add_argument('--walk-tick',type=int,default=2600)
     parser.add_argument('--delay-ms',type=int,default=30)
     parser.add_argument('--ankle-reserve',action='store_true')
+    parser.add_argument('--desk-bridge',action='store_true')
     args = parser.parse_args()
+    if args.desk_bridge and not (args.task=='stand' and args.recover and args.ankle_reserve and args.fade_pitch
+                                 and not args.settle_before_walk):
+        parser.error('desk bridge requires stationary calibrated recovery, pitch fade and ankle checks')
     os.environ.pop('STEADY_SIM_WALK_32',None)
     if args.walk_seconds is not None:
         if args.backup_cpu is None:
@@ -221,4 +228,4 @@ if __name__=='__main__':
     folder.mkdir(exist_ok=True,parents=True)
     sys.exit(episode(args.scene,args.task,folder,args.cpus,args.fault,args.assist,args.sensors,args.recover,args.command_lag,
                      args.pitch_fraction,args.capture,args.offset,args.bias_deg,args.initial_pitch,args.continuity,2 if args.settle_before_walk else int(args.fade_pitch),
-                     args.backup_cpu,args.walk_tick,args.delay_ms,args.ankle_reserve))
+                     args.backup_cpu,args.walk_tick,args.delay_ms,args.ankle_reserve,args.desk_bridge))

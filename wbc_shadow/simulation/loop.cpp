@@ -63,6 +63,7 @@ extern "C" int check_dds(){
 #include "estimate.hpp"
 #include "assist.hpp"
 #include "sensing.hpp"
+#include "desk/bridge.hpp"
 #include <memory>
 
 static void until(int64_t when){
@@ -130,7 +131,7 @@ struct Guard {
     double x0=0,y0=0,dx=0,dy=0,rx=0,ry=0,z=0,handx=0,handy=0;
     int unloaded=0,air=0;
     bool clear=false;
-    int observe(const Config &c, const mjModel *m,mjData *d,int k,bool back,double *a){
+    int observe(const Config &c, const mjModel *m,mjData *d,int k,bool back,double *a,bool lowering=false){
         auto T=d->xmat+9*c.tray, O=d->xmat+9*c.obj, P=d->xmat+9*c.pelvis;
         auto x=d->xpos+3*c.tray, y=d->xpos+3*c.obj, half=m->geom_size+3*c.plate;
         auto l=d->xpos+3*c.feet[0],r=d->xpos+3*c.feet[1];
@@ -176,10 +177,10 @@ struct Guard {
         if(a[11]<2 || a[12]>=10 || a[13]>=10 || a[14]>15 ||
             abs(local[0])>=half[0]-.03 || abs(local[1])>=half[1]-.03 ||
             abs(local[2]-half[2]-.065)>=.015) return 24;
-        if(clear && forces[2]>0) return 25;
+        if(clear && !lowering && forces[2]>0) return 25;
         air=forces[2]==0?air+1:0;
         if(air>=20 || (air && gap>.001)) clear=true;
-        if((k>=1201 && k<=1300 && gap<.020) || (k>=1300 && gap<.010)) return 26;
+        if(!lowering && ((k>=1201 && k<=1300 && gap<.020) || (k>=1300 && gap<.010))) return 26;
         unloaded=min(forces[0],forces[1])<.1*max(1.,forces[0]+forces[1])?unloaded+1:0;
         if((!back || k<1925) && (abs(a[6])>40 || abs(a[7])>35 || abs(roll)>3 || unloaded>=20 ||
            (k>=1300 && max(abs(d->qpos[0]-handx),abs(d->qpos[1]-handy))>.05))) return 27;
@@ -188,7 +189,7 @@ struct Guard {
         for(int i=0;i<29;i++){
             double q=d->qpos[c.q[i]];
             if(!(q>=c.lo[i] && q<=c.hi[i])) return 29;
-            if(k==1300 && abs(d->qvel[c.v[i]])>.15) return 30;
+            if(!lowering && k==1300 && abs(d->qvel[c.v[i]])>.15) return 30;
         }
         return 0;
     }
@@ -210,8 +211,8 @@ static bool valid(const Config &c,const double *goal){
 
 // Pins and scheduler policy are chosen by the caller. This is an isolated
 // MuJoCo experiment. Every error ends the episode, never a hardware fallback.
-extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *sockets,
-                         int back,double authority,double *log,double *poses,int *completed,int mode,double *sensor,int recover,int command_lag,double fraction,const double *trace,double continuity,int fade,int backup,int reserve){
+extern "C" int run_loop_desk_v1(const Config *cfg,const mjModel *m,mjData *d,int *sockets,
+                         int back,double authority,double *log,double *poses,int *completed,int mode,double *sensor,int recover,int command_lag,double fraction,const double *trace,double continuity,int fade,int backup,int reserve,int desk,double *record){
     const auto &c=*cfg;
     if(m->nv!=NV || m->nq!=72 || m->nu!=41 || abs(m->opt.timestep-.002)>1.e-9) return 1;
     unique_ptr<mjData,decltype(&mj_deleteData)> scratch(mode?mj_makeData(m):nullptr,mj_deleteData);
@@ -229,6 +230,11 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
     ctl.reserve=reserve!=0;
     ctl.settle_before_walk=fade==2;
     const double initial_pitch=ctl.pitch_reference;
+    if(desk && (mode!=6 || !recover || backup || back || !reserve || fade!=1 || authority!=.95 ||
+                continuity!=.4 || fraction!=.65 || !record)) return 31;
+    unique_ptr<DeskBridge> bridge(desk?new DeskBridge(ctl):nullptr);
+    DeskPD pd[4]{};
+    int contact=0;
     BalanceAssist assist(ctl,authority);
     double vx=0;
     Transport bus;
@@ -275,7 +281,7 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
         mj_step(m,d);
         mj_copyData(d,m,saved.get());
     }
-    int stop=back?4425:2925;
+    int stop=desk?1924:(back?4425:2925);
     const int64_t t0=ns()+1000000;
     int gate=0,next_cam=1;
     const bool smooth=getenv("STEADY_SIM_FILTER")!=nullptr;
@@ -290,13 +296,19 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
         a[18]=due; a[19]=ns();
         *completed=k+1;
         if(a[19]-due>=2000000) return 4;
-        if(int err=monitor.observe(c,m,d,k,back,a)) return err;
+        bool landing=desk && fault && bridge->reverse(k)<380;
+        if(int err=monitor.observe(c,m,d,k,back,a,landing)) return err;
+        if(desk){
+            if(landing && a[10]>1. && abs(a[3])<=3.) contact++;
+            else contact=0;
+            a[63]=contact;
+        }
         double *obs=sensor+17*k;
         // Use the same quintic ramp as the tray lift, before the policy gate.
         if(fade) ctl.pitch_reference=initial_pitch*(1.-ease((k-75)/800.));
         obs[13]=ctl.pitch_reference*180/M_PI;
         if(mode && k && !inputs.sample(k,obs)) return obs[12]>4?37:33;
-        if(reserve && mode && k<1925){
+        if(reserve && mode && (desk || k<1925)){
             obs[16]=attitude.step(k,state);
             if(!(obs[16]<=.6)) return 42;
         }
@@ -360,7 +372,9 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
             if(a[34]) a[43]=cam.data[7];
             a[44]=(ns()-cam.data[127])/1e6;
             int missed=a[44]>60?8:(k%10==0 && actor.pending>=0?13:0);
-            if(missed && recover && mode && k>=1300 && k<1925 && inputs.e.both && !assist.walking){
+            if(missed && desk){
+                fault=k; reason=missed;
+            } else if(missed && recover && mode && k>=1300 && k<1925 && inputs.e.both && !assist.walking){
                 // Simulated local hold only. No walking recovery, no automatic restart.
                 if(k==1300 && (gate!=5 || maxz-minz>2 || !monitor.clear)) return 11;
                 fault=k; reason=missed; stop=k+1000;
@@ -371,7 +385,70 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
                 }
             } else if(a[44]>60) return 8;
         }
-        if(fault){
+        if(desk){
+            if(!inputs.e.both) return 34;
+            // A rejected transfer never enters policy control. Lower under
+            // the same WBC only while the original stance remains valid.
+            if(!fault && k==1300 && (gate!=5 || maxz-minz>2 || !monitor.clear ||
+                    (last_request-first_request)>129*25000000LL)){
+                fault=k; reason=11;
+            }
+            if(fault){
+                obs[11]=reason;
+                if(bridge->fault>=0 && k>=fault+bridge->duration()){
+                    bool stable=contact>=100 && abs(a[3])<=3;
+                    for(int i=0;i<29;i++) if(!(abs(d->qvel[c.v[i]])<=.15)) stable=false;
+                    double mean=0;
+                    for(int i=0;i<100;i++) mean+=log[(k-i)*64+10]*.01;
+                    if(stable && mean>=.75*1.342*9.81) return 43;
+                    if(k==stop) return 44;
+                }
+            }else{
+                if(k==stop) return 0;
+                if(k*30>=next_cam*500){
+                    if(cam.pending<0 && !picture(k)) return 9;
+                    next_cam++;
+                }
+                if(k<1300 && k%10==0){
+                    copy_n(state->qpos,72,msg+2);
+                    copy_n(state->xmat+9*c.tray,9,msg+74);
+                    if(!ik.ask(k,msg,83)) return 10;
+                }
+                if(k>=1300 && (actor.last<1290 || ns()-actor.data[127]>40000000)) return 16;
+            }
+            double *frame=record+211*k;
+            memcpy(frame,&inputs.latest,sizeof(Sample));
+            copy_n(ctl.goal,29,frame+94);
+            if(!fault && k>=1300) for(int i=0;i<29;i++)
+                frame[123+i]=c.pk[i]*(actor.data[i]-state->qpos[c.q[i]])-c.pd[i]*state->qvel[c.v[i]]+actor.data[29+i];
+            copy_n(applied,29,frame+152);
+            frame[210]=fault!=0;
+            a[20]=ns();
+            int status=bridge->step(k,fault,inputs.e.both,frame+94,frame+123,applied,tx.torque,a+59);
+            a[21]=ns();
+            if(status) return status;
+            copy_n(tx.torque,29,frame+181);
+            if(fault){
+                stop=fault+bridge->duration()+350;
+                if(stop>4425) return 31;
+                a[62]=bridge->reverse(k);
+            }
+            if(!pd[k%4].encode(c,state,tx.torque)) return 45;
+            if(!fault && k%10==0){
+                msg[2]=0.;
+                for(int i=0;i<29;i++){
+                    msg[3+i]=state->qpos[c.q[i]]; msg[32+i]=state->qvel[c.v[i]];
+                    msg[68+i]=k<1300?tx.torque[i]:applied[i];
+                }
+                copy_n(state->qpos+3,4,msg+61); copy_n(state->qvel+3,3,msg+65);
+                copy_n(cam.data,7,msg+97);
+                if(!actor.ask(k,msg,104)) return 14;
+                a[45]=actor.stamp;
+                if(!k) first_request=actor.stamp;
+                else if(actor.stamp-last_request>40000000) return 15;
+                last_request=actor.stamp;
+            }
+        }else if(fault){
             ctl.ankle_continuity=0.;
             obs[11]=reason;
             if(!inputs.e.both || abs(a[5])>3 || abs(a[6])>40 || abs(a[7])>35) return 35;
@@ -457,7 +534,11 @@ extern "C" int run_loop(const Config *cfg,const mjModel *m,mjData *d,int *socket
         a[23]=ns();
         copy_n(rx.torque,29,delayed[k%4]);
         copy_n(delayed[(k+4-command_lag)%4],29,applied);
-        for(int i=0;i<29;i++) d->ctrl[c.act[i]]=applied[i];
+        for(int i=0;i<29;i++){
+            double u=desk && k>=command_lag?pd[(k+4-command_lag)%4].effort(c,i,d):applied[i];
+            if(desk && (!(abs(u)<=c.limit[i]) || ((i==4 || i==10) && abs(u)>=WBC::budget))) return 46;
+            d->ctrl[c.act[i]]=u;
+        }
         mj_step(m,d);
         a[46]=ns();
         if(a[23]-a[18]>=2000000) return 19;

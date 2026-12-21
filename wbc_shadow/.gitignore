@@ -1,4 +1,5 @@
 *.so
 *.npz
 !config.npz
+!desk/reference.npz
 __pycache__/

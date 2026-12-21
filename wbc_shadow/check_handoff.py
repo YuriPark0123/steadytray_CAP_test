@@ -5,7 +5,7 @@ import numpy as np
 from .guard import Guard, Refused
 
 
-def check(path):
+def check(path, *, library=None):
     with np.load(path, allow_pickle=False) as f:
         before = 'standing_pd' in f
         times = f['time']
@@ -13,7 +13,7 @@ def check(path):
         sent = np.ones(len(times), bool) if before else f['sent']
         states = [f[k] for k in ('q', 'dq', 'quat', 'gyro', 'tau_est')]
         ages = f['tag_age'] if before else np.zeros(len(times))
-    guard = Guard()
+    guard = Guard(library=library)
     try:
         result = dict(file=path.name, authorized=False, samples=len(times),
                       assumptions='synchronous state, no inference lag' + ('' if before else ', fresh tag'))

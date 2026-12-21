@@ -1,0 +1,1 @@
+DESK_CHECK {"deploy_env":"unavailable","guard_p99_us":240.9,"guard_max_us":712.5,"guard_over_2ms":0,"field_veto_s":1.1932,"machine":"x86_64","python":"3.11.18","mujoco":"3.2.6","samples":3413,"kernel_p99_us":97.4,"kernel_max_us":150.0,"wake_max_us":2982.6,"cycle_max_us":3058.0,"spin_max_us":130.1,"spin_missed":0,"missed":12,"error_Nm":1.7763568394002505e-15,"authorized":false}

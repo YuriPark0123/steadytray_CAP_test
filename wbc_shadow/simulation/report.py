@@ -14,7 +14,8 @@ REASONS = {0:'complete',1:'model',2:'dds startup',3:'camera startup',4:'late wak
     19:'late publication',21:'desk',22:'support',23:'nonfinite',24:'payload or grip',
     25:'recontact',26:'clearance',27:'stationary balance',28:'base',29:'angles',30:'velocity',31:'assist config',32:'assist QP',
     33:'invalid observation',34:'support gate',35:'hold lost',36:'stationary hold only',37:'stale field sample',
-    38:'backup unavailable',39:'braked to stand',40:'stop unconfirmed',41:'ankle reserve',42:'attitude gyro mismatch'}
+    38:'backup unavailable',39:'braked to stand',40:'stop unconfirmed',41:'ankle reserve',42:'attitude gyro mismatch',
+    43:'desk contact confirmed',44:'landing unconfirmed',45:'PD encoding',46:'simulated effort limit'}
 
 
 def stats(a):
@@ -68,6 +69,18 @@ def evaluate(path):
                        gate_support_margin_rad=float(samples[:,48].min()))
             if code==7 and samples[:,47].max()>.15:
                 out['status']='joint speed'
+    if code in (0,43) and task=='stand' and (code==43 or len(z)==1925):
+        with np.load(path,allow_pickle=False) as f:
+            if 'desk' not in f or not f['desk']: raise ValueError('unexpected short trace')
+            if not (ROOT/'desk/audit.py').is_file():
+                sys.path.insert(0, str(ROOT.parent))
+            from desk.audit import check
+            reason=int(f['sensing'][-1,11])
+            task_key='normal' if code==0 else ('after' if reason==8 else 'blend')
+            evidence=check(f,task_key)
+        out.update(status='stationary handoff' if code==0 else 'desk contact confirmed',
+                   peak_bottle_deg=evidence['bottle_deg'])
+        return out,t
     if code not in (0,39):
         if len(z):
             out.update(last_tick_s=float(z[-1,0]),peak_bottle_deg=float(z[:,13].max()))

@@ -1,0 +1,114 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SteadyTray · 기록 재검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#193338;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1100px;margin:32px auto;padding:0 20px}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.05em;margin:6px 0}h2{font-size:19px;margin:0 0 12px}p{margin:6px 0 14px}
+small,.muted{color:#566e73;font-size:13px}strong{color:#096c63}header{display:flex;align-items:center;justify-content:space-between;letter-spacing:.07em;font-size:12px;font-weight:700}
+section{background:white;border:1px solid #dbe4e4;border-radius:16px;padding:20px;margin:14px 0}select,button{background:#fff;color:inherit;border:1px solid #c5d5d5;border-radius:8px;font:inherit;padding:7px 10px;cursor:pointer;max-width:100%}
+button:hover,button.active{color:white;background:#12695e}label{font-size:13px;display:block;margin-bottom:6px}nav{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 0}.flex{display:flex;flex-wrap:wrap;gap:16px}.flex>div{flex:1;min-width:min(240px,100%)}.stat{background:#16383d;color:#f0f7f7;padding:15px 18px;border-radius:12px}.stat b{display:block;font-size:26px;letter-spacing:-.04em;color:#89e1c5}.stat i{font-style:normal;font-size:13px;color:#d1e3e6}
+#chart svg{width:100%;height:auto;display:block;min-width:630px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e0e9e9}th{font-size:13px;background:#f5f7f7}
+.mark{color:#ac4922;font-weight:650}#facts{padding:12px;background:#edf6f4;border-radius:9px;margin-top:14px}
+.tag{font-size:13px;padding:3px 9px;display:inline-block;border-radius:6px;background:#f1f4f5;margin:2px 4px 2px 0}
+a{color:#006c63}footer{margin:28px 0;color:#4d6365;font-size:13px}#audit{margin-top:14px}
+#contract{padding:16px;border:1px solid #dbe4e4;border-radius:12px;margin:14px 0;overflow-wrap:anywhere}
+#contract p{white-space:pre-line;margin:4px 0 12px}#contract p:last-child{margin-bottom:0}
+</style>
+<main><header><span>SteadyTray &nbsp; / &nbsp; RoboBRIDGE-X</span><span>OFFLINE · 29 RECORDS</span></header>
+<h1>운반 중 미끄러짐을 언제 알 수 있었나?</h1>
+<p>기존 시뮬레이션을 시간순으로 재검토했다. 아래 수치는 새 제어기를 실행한 결과가 아니다.</p>
+<div class="flex" id="top"></div>
+<section>
+<h2>기록별 경고 시점</h2>
+<div class="flex"><div><label for="case">기록</label><select id="case"></select></div>
+<div><label for="stream">판단에 제공하는 정보</label><select id="stream"><option value="camera">기록 + 재구성한 머리 카메라</option><option value="archive">원래 기록에서 추출한 정보</option></select></div></div>
+<nav id="quick"></nav>
+<div id="chart" class="scroll"></div><div id="summary"></div>
+<small>가로축은 전체 시뮬레이션 시간이다. 주황 점선은 검토용 경고 기준이다. 회색 세로선은 사후 평가에서 기록한 종료 시점이다. 카메라 시각은 탐지 결과가 도착한 시각이다.</small>
+</section>
+<section><h2>정책별 계약 검사</h2>
+<div class="flex"><div><label for="event">검토 시점</label><select id="event"></select></div><div><label for="candidate">검사할 후보</label><select id="candidate"></select></div></div>
+<div id="facts"></div><div id="audit"></div>
+<p id="boundary"></p><div id="contract"></div>
+<small>오프라인 검토본 · 경험 메모는 조건을 바꾸지 않는다. 대응 동작은 실행하거나 검증하지 않았다.</small>
+<p class="muted">해당 시점에 새 동작을 시작하는 조건을 검사했다. 기존 기록에서 실행된 동작은 재검토 결과와 무관하게 이어진다. 미확인은 위험이 관측됐다는 뜻과 구분한다.</p></section>
+<section><h2>경고 기준을 바꾼 결과</h2>
+<div class="scroll"><table><thead><tr><th>신호</th><th>기준 초과</th><th>미끄럼 중단 전 경고</th><th>나머지 기록 중 경고</th><th>앞선 시간</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">손가락은 한 손의 중지·약지·소지 각도가 100ms 동안 펴진 양의 중앙값이다. 엄지 조건은 같은 손의 엄지 회전각 증가량도 기준을 넘는지 본다. 카메라는 트레이 좌표에서 본 손 기준점의 이동이다. 같은 초기 상태가 반복되므로 독립적인 성능 평가로 해석할 수 없다.</p></section>
+<footer>관측만으로 확인할 수 없는 양손 지지와 전환 여유는 보류했다. 로봇 명령이나 모델 호출은 없다. &nbsp; <a href="outcomes.csv">기록별 결과</a> · <a href="decisions.json">전체 판정</a> · <a href="sensitivity.csv">경고 기준 비교</a> · <a href="delay.csv">지연 영향</a></footer>
+</main>
+<script>
+const data=__AUDIT__;
+const el=id=>document.getElementById(id),sec=n=>(n/1000).toFixed(3),opt=(k,v)=>new Option(v,k);
+const names={observe:'재관측',align_empty:'빈손 정렬',pick_bottle:'병 집기',place_bottle:'병 놓기',recenter:'병 재배치',seat_hands:'양손 진입',take_load:'트레이 들기',steadytray:'운반 인계',direct:'제한된 직접 제어'};
+const labels={initial:'시작',first_bottle:'병 검출',not_visible:'검출 실패',tray_view:'트레이 관측',release_command:'병 놓기 명령',grasp_command:'손가락 닫기 명령',after_alignment:'정렬 후',search_request:'탐색 보행 요청',before_load:'들기 직전',transfer:'정책 전환 시점',before_walk:'보행 시작',stop_request:'정지 요청',check_stop:'정지 상태 점검',finger_warning:'손가락 변화',paired_warning:'엄지 동시 변화',relative_warning:'카메라 상대 이동'};
+const special={'l3-four4':'4 N 미끄럼','l3-four6':'6 N 미끄럼','l3-fourpad4':'4 N 마찰 증가','l4-index24':'정지 편차','l6-cap':'무릎 접촉','l1-index24':'기본 조건'};
+const fieldNames={thumb_clear:'엄지 간섭 없음',adapter_available:'실행 기능 구현',bottle_on_tray:'병이 트레이 위에 있음',bottle_follows_hand:'손과 병이 함께 이동',bilateral_entry_observed:'양손 진입 관측',route_progress_verified:'실제 이동 방향과 경로 확인',stop_window_complete:'정지 관측 구간 확보',stop_xy_span:'정지 중 최대 수평 변동 폭',subcall_verified:'하위 동작 확인',both_supported:'양손 지지',arm_support_live:'팔 지지 제어',center_error:'병 중심 오차',bottle_upright:'병 기립',tray_stable:'트레이 안정',stable_window:'자세 유지 시간',transfer_margin_ok:'전환 여유',history_ready:'관측 이력 준비',handoff_observed:'인계 상태 확인',balance_ok:'균형',swept_path_clear:'이동 경로 여유',route_valid:'유효 경로',pedestal_clear:'받침대 분리',relative_motion_ok:'미끄러짐 여유',state_fresh:'전신 관측 유효성',hands_free:'빈손',target_localized:'목표 위치',pedestal_support:'받침대 지지',base_held:'기립 유지',bottle_localized:'병 위치',tray_localized:'트레이 위치',bottle_reachable:'병 도달 가능성',grasp_verified:'파지 확인',entry_verified:'손 진입 확인',receiver_prepared:'인수 준비',support_envelope_ok:'하중 이전 중 지지',sensor_online:'센서 응답',correction_needed:'교정 필요성',recenter_available:'재배치 가능성'};
+const desc=k=>fieldNames[k.split('.')[1]]||k;
+const h=data.sensitivity.find(r=>r.signal==='opening'&&r.threshold===.5);
+el('top').innerHTML=[['미끄럼 중단 전 경고',h.early+' / '+h.stopped,'손가락 0.5° 기준'],['중단까지 남은 시간',h.lead_min+'–'+h.lead_max+' ms','감지 후 대응 시간은 미검증'],['나머지 운반 기록 중 경고',h.other_alerts+' / '+h.other,'미끄럼 기준 미도달 기록']].map(([a,b,c])=>'<div class="stat">'+a+'<b>'+b+'</b><i>'+c+'</i></div>').join('');
+for(const k of Object.keys(data.runs))el('case').add(opt(k,(special[k]||'비교 기록')+' · '+k));
+for(const [k,v] of Object.entries(names))el('candidate').add(opt(k,v));
+for(const [k,v] of Object.entries(special)){const b=document.createElement('button');b.textContent=v;b.dataset.id=k;b.onclick=()=>{el('case').value=k;load()};el('quick').append(b)}
+for(const row of data.sensitivity){const signal={opening:'손가락',paired:'손가락 + 엄지',motion:'카메라'}[row.signal];el('rows').insertAdjacentHTML('beforeend','<tr><td>'+signal+'</td><td>'+row.threshold+(row.signal==='motion'?' mm':'°')+'</td><td>'+row.early+' / '+row.stopped+'</td><td>'+row.other_alerts+' / '+row.other+'</td><td>'+(row.early?(row.lead_min===row.lead_max?row.lead_min:row.lead_min+'–'+row.lead_max)+' ms':'—')+'</td></tr>')}
+let active;
+function load(){
+ const key=el('case').value,run=data.runs[key],actual=run.evaluation;
+ if(!run.camera)el('stream').value='archive';
+ active=run[el('stream').value];
+ for(const b of el('quick').children)b.classList.toggle('active',b.dataset.id===key);
+ const events=el('event');events.innerHTML='';
+ active.checks.forEach((c,i)=>events.add(opt(i,sec(c.ms)+' s · '+labels[c.reason])));
+ const preferred=key==='l6-cap'?'search_request':actual.outcome==='drift'?'finger_warning':actual.outcome==='retreat or stop'?'check_stop':'transfer';
+ events.value=String(Math.max(0,active.checks.findIndex(c=>c.reason===preferred)));choose();
+ const s=active.series,stop=actual.end,from=stop-(actual.outcome==='drift'?1250:6000);
+ const x=t=>140+750*(t-from)/(stop-from);
+ let svg='<svg viewBox="0 0 950 265" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="13" fill="#3d565e">';
+ function plot(field,title,limit,y,color){
+ const pts=s.filter(r=>r.ms>=from&&r[field]!=null);
+ const max=Math.max(1.4*limit,...pts.map(p=>p[field]))*1.12;
+ const Y=v=>y+75-75*Math.max(v,0)/max;
+ svg+='<text x="4" y="'+(y+25)+'">'+title+'</text><text x="4" y="'+(y+48)+'" fill="#ac4922">'+limit+(field==='motion'?' mm':'°')+'</text>';
+ if(!pts.length){svg+='<text x="160" y="'+(y+42)+'">해당 구간의 관측 없음</text>';return}
+ svg+='<rect x="140" y="'+y+'" width="750" height="75" fill="#f2f6f5"/><path d="M140 '+Y(limit)+'H890" stroke="#c86a45" stroke-dasharray="5 4"/>';
+ const points=pts.map(p=>x(p.ms)+','+Y(p[field])).join(' ');
+ svg+='<polyline fill="none" points="'+points+'" stroke="'+color+'" stroke-width="2.3"/>';
+ for(const p of pts)svg+='<circle r="2.6" cx="'+x(p.ms)+'" cy="'+Y(p[field])+'" fill="'+color+'"><title>'+sec(p.ms)+' s · '+Number(p[field]).toFixed(3)+'</title></circle>';
+ }
+ plot('opening','손가락 변화',.5,25,'#0b7666');plot('motion','트레이 상대 이동',8,136,'#205fad');
+ for(let i=0;i<=4;i++){const t=from+(stop-from)*i/4;svg+='<text text-anchor="middle" x="'+x(t)+'" y="238">'+sec(t)+' s</text>'}
+ svg+='<path d="M890 16V220" stroke="#718284" stroke-width="1.6"/><text x="890" y="13" text-anchor="end">기록 종료</text></svg>';
+ el('chart').innerHTML=s.length?svg:'';
+ const first=k=>active.checks.find(c=>c.reason===k);
+ const lead=k=>first(k)?(stop-first(k).ms)+' ms 전':'경고 없음';
+ const final=(first('check_stop')||{}).measurements;
+ el('summary').textContent=actual.outcome==='drift'?'상대 이동 30 mm 초과로 중단. 손가락 경고는 '+lead('finger_warning')+' · 카메라는 '+(run.camera===active?lead('relative_warning'):'재구성 사용 안 함'):key==='l6-cap'?'기존 기록은 왼쪽 무릎과 책상이 닿아 종료됐다. 경로가 확인되지 않아 이동 후보가 보류됐다.':(actual.outcome==='pass'?'기존 시험 통과':'기존 시험에서 후진·정지 조건 미충족')+' · '+(final?'발목 기준 정지 편차 '+final.sway+' mm'+(final.settling==='unknown'?' (발 간격 변화로 판정 보류)':''):'');
+}
+function choose(){el('candidate').value=active.checks[Number(el('event').value)].target;show()}
+function contractCard(key){
+ const card=el('contract'), policy=data.contracts[key], goal=policy.action_space.expected_outcome;
+ card.replaceChildren();
+ const line=(title,text)=>{
+   const h=document.createElement('strong'),p=document.createElement('p');
+   h.textContent=title;p.textContent=text;card.append(h,p);
+ };
+ line(names[key]+' · 기대 변화',goal.change);
+ line('다시 확인할 때',goal.recheck+' · '+policy.limits.cadence);
+ line('유지 조건과 함께 확인할 완료 신호',goal.confirm+' + '+goal.require_all.map(r=>typeof r==='string'?(fieldNames[r]||r):
+       (fieldNames[r.signal]||r.signal)+' ≤ '+r.max+' '+r.unit).join(' · '));
+ line('실패 징후와 대응',policy.failure_modes.map(r=>r.symptom+' → '+r.response).join('\n'));
+ line('경험 메모 · 검토 전',policy.notes);
+}
+function show(){
+ const c=active.checks[Number(el('event').value)],k=el('candidate').value,reason=c.blocked[k];
+ contractCard(k);
+ const prior=c.outcome_review;
+ el('boundary').textContent=prior?'완료 검사 · '+names[prior.candidate]+' · '+({unknown:'근거 부족',fail:'조건 위반',pass:'충족'})[prior.status]+'  /  미충족 항목 '+Object.keys(prior.unconfirmed).length+'개':'';
+ el('facts').textContent='계약상 후보  ·  '+(c.eligible.map(x=>names[x]).join(', ')||'없음')+'     /     '+names[k]+'  ·  '+(c.eligible.includes(k)?'검사 통과':'보류');
+ const tags=a=>a.map(t=>'<span class="tag">'+desc(t)+'</span>').join('')||'없음';
+ const values={center:'병 중심 오차 mm',tray_deg:'트레이 기울기 °',opening:'손가락 변화 °',paired:'엄지 동시 변화 °',motion:'상대 이동 mm',sway:'정지 편차 mm',image_age_ms:'영상 경과 ms'};
+ const metrics=Object.entries(c.measurements).filter(([a])=>values[a]).map(([a,b])=>values[a]+' · '+b).join('　');
+ el('audit').innerHTML='<p>미확인　'+tags(reason.unknown)+'</p><p class="mark">위반　'+tags(reason.fail)+'</p><strong>'+metrics+'</strong>';
+}
+el('event').onchange=choose;el('candidate').onchange=show;el('case').onchange=el('stream').onchange=load;el('case').value='l3-four4';load();
+</script></html>

@@ -1,0 +1,287 @@
+{
+ "task": "물체 모양에 맞게 집어서 트레이 중앙에 세워 놓고 마쳐.",
+ "fixture": "oversize",
+ "events": [
+  {
+   "t": 3.119999999999878,
+   "kind": "decision",
+   "before": {
+    "width_mm": 98.6,
+    "height_mm": 150.1,
+    "spread_mm": 0.61,
+    "points": 2042,
+    "profile": "round",
+    "fit_mm": 100,
+    "fit_height_mm": 150,
+    "stationary": true,
+    "reachable": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "approach_checked": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "position_mm": [
+     397.7,
+     -219.1,
+     804.8
+    ],
+    "tilt_deg": 0.5
+   },
+   "available": [],
+   "previous": null,
+   "blocked": {
+    "light_wrap": [
+     "entry.size_supported"
+    ],
+    "narrow_wrap": [
+     "entry.size_supported",
+     "entry.shape_compatible"
+    ],
+    "face_wrap": [
+     "entry.size_supported",
+     "entry.shape_compatible"
+    ]
+   },
+   "wait_end": 3.119999999999878,
+   "wall_s": 0.0,
+   "plan": {
+    "stop": "No candidate with confirmed required conditions"
+   }
+  }
+ ],
+ "placed": false,
+ "carry_requested": false,
+ "opts": {
+  "name": "l1",
+  "vertical": 0.0,
+  "wrap": 0.6,
+  "squeeze": 0.45,
+  "tag": 0.133,
+  "yaw": 0.0,
+  "x": 0.39,
+  "y": 0.09,
+  "bx": 0.4,
+  "by": -0.22,
+  "desk": 0.73,
+  "edge": 0.26,
+  "mount": 0.0415,
+  "mu": 0.5,
+  "block": 0.3,
+  "thick": 0.005,
+  "press": 0.014,
+  "offset": 0.02,
+  "camera": 0.06,
+  "px": 0.004,
+  "py": -0.029,
+  "trace": "224741",
+  "field": true,
+  "soft": true,
+  "adapt": true,
+  "direct": true,
+  "deep": false,
+  "width_mm": 100,
+  "height_mm": 150,
+  "grams": 50,
+  "box": false
+ },
+ "phase": "inference",
+ "stop": "No candidate with confirmed required conditions",
+ "t": 3.119999999999878,
+ "trace": [
+  {
+   "t": 1797945755.315,
+   "fn": "go_ready",
+   "args": null,
+   "out": null,
+   "gt": {
+    "sim_t": 3.0,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.594,
+   "fn": "detect",
+   "args": "can",
+   "out": {
+    "pos": [
+     0.3977,
+     -0.2191,
+     0.8048
+    ],
+    "top": [
+     0.3979,
+     -0.2198,
+     0.8798
+    ],
+    "axis": [
+     0.002,
+     -0.0085,
+     1.0
+    ],
+    "yaw": 1.5741503403720902,
+    "tilt_deg": 0.4979508871075072,
+    "radius": 0.05,
+    "height": 0.15,
+    "_epoch": 0
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.635,
+   "fn": "plan_side_grasp",
+   "args": {
+    "approach_deg": null
+   },
+   "out": {
+    "approach_deg": 60.0,
+    "ik_err": 0.002230400819139008
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.636,
+   "fn": "approach",
+   "args": "can",
+   "out": {
+    "walked": false,
+    "steps": 0
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.677,
+   "fn": "plan_side_grasp",
+   "args": {
+    "approach_deg": 60
+   },
+   "out": {
+    "approach_deg": 60.0,
+    "ik_err": 0.002230400819139008
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.76,
+   "fn": "plan_side_grasp",
+   "args": {
+    "approach_deg": 60
+   },
+   "out": {
+    "approach_deg": 60.0,
+    "ik_err": 0.002230400819139008
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  },
+  {
+   "t": 1797945756.881,
+   "fn": "plan_side_grasp",
+   "args": {
+    "approach_deg": 75
+   },
+   "out": {
+    "approach_deg": 75.0,
+    "ik_err": 0.004605857634959801
+   },
+   "gt": {
+    "sim_t": 3.12,
+    "obj": [
+     0.4,
+     -0.22,
+     0.805
+    ],
+    "obj_tilt": 0.0,
+    "palm": [
+     0.2,
+     -0.24,
+     0.898
+    ],
+    "touch": []
+   }
+  }
+ ]
+}

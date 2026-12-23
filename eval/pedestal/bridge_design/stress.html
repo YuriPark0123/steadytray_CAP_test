@@ -1,0 +1,56 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>트레이 운반 · 교란 비교</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f4f6;color:#183749;font:15px/1.6 system-ui,sans-serif;margin:0;word-break:keep-all}
+main{max-width:980px;padding:32px 16px;margin:auto}section{background:white;padding:22px;margin:16px 0;border-radius:14px;border:1px solid #dde5e7}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:19px}
+small{color:#496473}select{max-width:100%;padding:10px 16px;border-radius:8px;background:white;font:inherit;color:inherit}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
+td,th{padding:8px;border-bottom:1px solid #dce5ec}svg{display:block;width:100%;min-width:600px}text{font:13px system-ui;fill:#4e6271}
+.good{background:#dcf3eb;color:#066048}.bad{background:#ffe8db;color:#9d4310}.fixed{color:#b15a20}.combined{color:#006e76}
+.flex{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:14px 0}
+</style><main>
+<small>STEADYTRAY　/　MUJOCO　/　오프라인 운반 비교</small>
+<h1>흔들린 뒤에도 경로를 지켰을까?</h1>
+<p>병을 놓고 정렬한 시뮬레이션 상태에서 시작했다. 손 진입부터 들어 올리기, 후진, 정지를 다시 계산했다. 실물이나 전체 과제의 성공률로 해석할 수 없다.</p>
+<section><h2>같은 초기 상태에서의 비교</h2><div id="summary"></div>
+<div class="flex"><label>조건　<select id="case"></select></label><div><b class="fixed">● 기존 방식</b>　　 <b class="combined">● 조합 보정</b></div></div>
+<p id="config"></p><div class="scroll"><table><thead><tr><th>방식</th><th>기존 판정</th><th>경로 포함</th><th>순 후진 mm</th><th>최대 전진 mm</th><th>최대 횡이탈 mm</th><th>마지막 회전 °</th><th>최대 미끄럼 mm</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="chart"></div></div>
+<small>가로축은 후진 요청 이후 시간이다. 점선은 횡이탈 ±100 mm와 상대 이동 30 mm다. 물리 검사 중단 시 선도 끝난다. 조합 보정은 손가락 마찰과 팔 강성, 후진 속도, 방향·횡이탈 피드백을 함께 바꿨다.</small></section>
+<section><h2>물체 관측이 320 ms 끊겼을 때의 명령 지연 비교</h2>
+<div class="scroll"><table id="delay"></table></div>
+<p><small>각 칸은 조합 보정의 최대 횡이탈 mm다. 초록은 기존 조건과 최대 횡이탈 100 mm, 마지막 추정 회전 30° 이내를 모두 만족한 경우다. 주황은 하나 이상 벗어난 경우다. 중단된 기록의 이탈 값은 중단 시점까지다.</small></p>
+<small>최종 회전은 모의 관성 센서로 추정했다. 관측 중단은 마지막 병 자세 입력을 유지해 모사했다. 지연은 정책 출력에서 적용까지의 시간이다.</small></section>
+<section><h2>외력과 가림이 발생한 시점을 바꾸면</h2>
+<p>들기 시작을 0초로 두었다. 2.65초에 인계를 시작하고 4초에 후진을 요청했다. 조합 보정의 방향 명령은 7.5초에 끝났다.</p>
+<div class="scroll"><table><thead><tr><th>상태</th><th>교란 시작</th><th>기존 방식</th><th>조합 보정</th><th>보정 시 최대 횡이탈</th></tr></thead><tbody id="timing"></tbody></table></div>
+<small>두 방식에 같은 시점에 0.2초간 앞쪽 4 N과 측면 ±2 N 외력을 가했다. 물체 자세 입력도 320 ms 동안 갱신되지 않았다. 표 안의 판정은 기존 운반·정지 기준이다.</small></section>
+</main><script>
+const data=__PAYLOAD__, el=id=>document.getElementById(id);
+const labels={push_front4:'전방 외력 4 N',push_front6:'전방 외력 6 N',side_left:'왼쪽 외력',side_right:'오른쪽 외력',glitch:'관측 중단 320 ms',occlusion:'관측 중단 800 ms',delay8:'지연 8 ms',delay14:'지연 14 ms',mixed1:'복합 1',mixed2:'복합 2',mixed3:'복합 3',late_side:'추가 · 측면 외력과 지연',loaded_cross:'추가 · 대각 외력과 지연',long_loss:'추가 · 관측 중단 1.2초',diagonal:'추가 · 대각 외력',reverse:'추가 · 반대 방향 외력',large_lag:'추가 · 지연 20 ms와 관측 중단'};
+const names={fixed:'기존 방식',combined:'조합 보정'},color={fixed:'#b15a20',combined:'#006e76'};
+const status={pass:'통과',drift:'미끄럼',tilt:'기울기','retreat or stop':'거리 또는 정지'};
+const keys=Object.keys(data.trials);
+for(const k of keys)el('case').add(new Option(labels[k]||'기준 상태 '+k.slice(7),k));
+el('summary').textContent='경로 조건까지 통과한 경우　'+Object.keys(names).map(v=>names[v]+' '+keys.filter(k=>+data.trials[k][v].corridor).length+' / '+keys.length).join('　·　');
+function render(){
+ const key=el('case').value, ds=data.trials[key], r=ds.fixed;
+ el('config').textContent='초기 상태 '+r.state+'　외력 (앞, 왼쪽) ('+r.force+', '+r.push+') N　명령 지연 '+r.lag_ms+' ms　관측 중단 '+Math.round(1000*r.dropout)+' ms';
+ el('rows').innerHTML=Object.entries(ds).map(([v,row])=>'<tr><th class="'+v+'">'+names[v]+'</th><td>'+status[row.stop]+'</td><td class="'+(+row.corridor?'good':'bad')+'">'+(+row.corridor?'통과':'미충족')+'</td>'+[-row.dx,row.forward_mm,row.max_abs_y_mm,row.yaw,row.drift].map(n=>'<td>'+Number(n).toFixed(1)+'</td>').join('')+'</tr>').join('');
+ let svg='<svg viewBox="0 0 860 392" aria-label="시간에 따른 횡이탈과 미끄럼">';
+ function plot(col,top,range,ticks,title){
+  const x=t=>95+t*.12,y=v=>top+125*(range[1]-v)/(range[1]-range[0]);
+  svg+='<text x="15" y="'+(top-12)+'">'+title+'</text>';
+  for(const val of ticks)svg+='<path stroke="'+(val?'#c79677':'#8b9da6')+'" stroke-dasharray="'+(val?'4 5':'0')+'" d="M95 '+y(val)+'h720"/><text x="82" text-anchor="end" y="'+(y(val)+5)+'">'+val+'</text>';
+  for(const [v,ts] of Object.entries(data.traces[key]))svg+='<polyline fill="none" stroke="'+color[v]+'" stroke-width="2.5" points="'+ts.map(a=>x(a[0])+','+y(a[col])).join(' ')+'"/>';
+ }
+ plot(1,41,[-240,240],[-100,0,100],'횡이탈 mm · 왼쪽이 양수');plot(2,218,[0,36],[0,30],'트레이와 손의 상대 이동 mm');
+ for(let i=0;i<=6;i++)svg+='<text x="'+(95+120*i)+'" text-anchor="middle" y="370">'+i+' s</text>';
+ el('chart').innerHTML=svg+'</svg>';
+}
+el('case').onchange=render;el('case').value='push_front6';render();
+el('timing').innerHTML=data.timing.map(({fixed:a,combined:b})=>'<tr><td>'+a.state+'</td><td>'+a.onset_s+' s</td><td>'+status[a.stop]+'</td><td>'+status[b.stop]+'</td><td>'+Number(b.max_abs_y_mm).toFixed(1)+' mm</td></tr>').join('');
+const delays=[...new Set(data.delays.map(r=>r.lag_ms))];
+el('delay').innerHTML='<tr><th>상태</th>'+delays.map(t=>'<th>'+t+' ms</th>').join('')+'</tr>'+[...new Set(data.delays.map(r=>r.state))].map(s=>'<tr><th>'+s+'</th>'+data.delays.filter(r=>r.state===s).map(r=>'<td class="'+(+r.corridor?'good':'bad')+'">'+Math.round(r.max_abs_y_mm)+'</td>').join('')+'</tr>').join('');
+</script></html>

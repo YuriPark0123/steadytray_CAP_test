@@ -1,4 +1,8 @@
-**RoboBRIDGE-X · G1 MuJoCo** — [실행 방법과 실험 결과](eval/realtime/README.md) · [Astra 복구 영상](eval/realtime/recovery/SteadyTray_G1_1x.mp4) · [기본 보행 영상](eval/realtime/walking/SteadyTray_G1_1x.mp4)
+# RoboBRIDGE-X · G1 트레이 운반
+
+**손잡이 없는 트레이 · MuJoCo** · [모니터와 양손 파지](eval/pedestal/README.md) · [실험 결과](eval/pedestal/adaptive/FEEDBACK.md) · [영상 생성](eval/pedestal/adaptive/film/README.md)
+
+실시간 관측으로 물체 교체와 엄지 동작 이상을 감지하고 양손 파지와 운반 방법을 다시 선택한다. 이 브랜치의 실험은 MuJoCo 전용이다. [정책 계약](eval/pedestal/bridge_design/CONTRACTS.md) · [외란 시험 32회](eval/pedestal/adaptive/results/feedback/summary.json)
 
 <div align="center">
 

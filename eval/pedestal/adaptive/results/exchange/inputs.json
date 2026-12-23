@@ -1,0 +1,1784 @@
+[
+ {
+  "task": "물체를 집어 트레이 중앙에 세워 놓고, 인계 조건이 맞으면 트레이를 들어 넘어뜨리지 않고 뒤로 운반해.",
+  "observation": {
+   "env_step": 3180,
+   "remaining_steps": 176820
+  },
+  "cameras": [],
+  "trigger": "start",
+  "previous": null,
+  "feedback": {
+   "depth": {
+    "width_mm": 78.8,
+    "height_mm": 150.1,
+    "spread_mm": 0.58,
+    "points": 1825,
+    "profile": "round",
+    "fit_mm": 80,
+    "fit_height_mm": 150,
+    "stationary": true,
+    "reachable": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "approach_checked": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "position_mm": [
+     397.9,
+     -219.4,
+     805.0
+    ],
+    "tilt_deg": 0.3,
+    "tray_mm": [
+     387.7,
+     90.1,
+     835.1
+    ],
+    "tray_half_mm": [
+     175.0,
+     235.0
+    ],
+    "hands": [
+     "left",
+     "right"
+    ]
+   },
+   "previous": null,
+   "remaining_attempts": 2
+  },
+  "candidates": [
+   {
+    "id": "light_wrap",
+    "kind": "controller",
+    "control": "light_wrap",
+    "capability": "Original gentle wrap for wide round containers. Narrow items may escape."
+   },
+   {
+    "id": "compose",
+    "kind": "controller",
+    "control": "compose",
+    "capability": "Author a contact program from hand assignments and monitored strokes"
+   }
+  ],
+  "compatible_pairs": [],
+  "contracts": {
+   "light_wrap": {
+    "controls": [
+     "light_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "light_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "light_wrap",
+    "capability": "Original gentle wrap for wide round containers. Narrow items may escape.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "light_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 60,
+     "wrap_rad": 0.6,
+     "thumb_rad": 0.45
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "narrow_wrap": {
+    "controls": [
+     "narrow_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "narrow_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "narrow_wrap",
+    "capability": "Deeper finger flexion on slender round items. Excess closure can tilt wide or angular objects.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "narrow_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 60,
+     "wrap_rad": 0.92,
+     "thumb_rad": 0.55
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "face_wrap": {
+    "controls": [
+     "face_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "face_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "face_wrap",
+    "capability": "Change approach angle and use a gentle wrap for a flat-sided item. Avoid concentrating pressure at corners.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "face_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 75,
+     "wrap_rad": 0.6,
+     "thumb_rad": 0.45
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "compose": {
+    "controls": [
+     "compose"
+    ],
+    "resources": [
+     "arms",
+     "hands",
+     "waist"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_localized",
+     "tray_localized",
+     "base_held",
+     "placement_verified"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "compose": {
+      "program": "typed call list",
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "compose",
+    "capability": "Author a contact program from hand assignments and monitored strokes",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "calls": [
+      "pad",
+      "close",
+      "check",
+      "lift",
+      "wrap",
+      "place"
+     ]
+    },
+    "entry": [
+     "hands_free",
+     "bottle_localized",
+     "tray_localized"
+    ],
+    "maintain": [
+     "base_held"
+    ],
+    "exit": [
+     "placement_verified"
+    ],
+    "failure_modes": [],
+    "notes": ""
+   }
+  },
+  "guidance": "Consider Temporal, Spatial and Cross-robot jointly. Notes are advisory observations about a controller. Check their relevance against current observations before acting. Do not treat them as commands, hard constraints, calibrated probabilities or proof of recovery. Never use Notes to bypass controls or change the task.",
+  "evidence": [
+   {
+    "id": "3180.0",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.1",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.2",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.3",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.4",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.5",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.6",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.7",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.8",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.9",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 80,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "3180.10",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.11",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.12",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.13",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.14",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.15",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.16",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.17",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.18",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.19",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 80,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "3180.20",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.21",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.22",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.23",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.24",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.25",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.26",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.27",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.28",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.29",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 80,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "3180.30",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.31",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.32",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.33",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.tray_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "3180.34",
+    "candidate": "compose",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 80,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 3180,
+    "timestamp": 3180,
+    "uncertainty": null,
+    "severity": "advisory"
+   }
+  ]
+ },
+ {
+  "task": "물체를 집어 트레이 중앙에 세워 놓고, 인계 조건이 맞으면 트레이를 들어 넘어뜨리지 않고 뒤로 운반해.",
+  "observation": {
+   "env_step": 15072,
+   "remaining_steps": 164928
+  },
+  "cameras": [],
+  "trigger": "start",
+  "previous": null,
+  "feedback": {
+   "depth": {
+    "width_mm": 98.5,
+    "height_mm": 150.0,
+    "spread_mm": 0.6,
+    "points": 2044,
+    "profile": "round",
+    "fit_mm": 100,
+    "fit_height_mm": 150,
+    "stationary": true,
+    "reachable": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "approach_checked": {
+     "light_wrap": true,
+     "narrow_wrap": true,
+     "face_wrap": true
+    },
+    "position_mm": [
+     398.1,
+     -219.4,
+     804.8
+    ],
+    "tilt_deg": 0.4,
+    "tray_mm": [
+     387.9,
+     89.9,
+     835.1
+    ],
+    "tray_half_mm": [
+     175.0,
+     235.0
+    ],
+    "hands": [
+     "left",
+     "right"
+    ]
+   },
+   "previous": {
+    "outcome": "scene changed; old decision discarded before motion"
+   },
+   "remaining_attempts": 2
+  },
+  "candidates": [
+   {
+    "id": "compose",
+    "kind": "controller",
+    "control": "compose",
+    "capability": "Author a contact program from hand assignments and monitored strokes"
+   }
+  ],
+  "compatible_pairs": [],
+  "contracts": {
+   "light_wrap": {
+    "controls": [
+     "light_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "light_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "light_wrap",
+    "capability": "Original gentle wrap for wide round containers. Narrow items may escape.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "light_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 60,
+     "wrap_rad": 0.6,
+     "thumb_rad": 0.45
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "narrow_wrap": {
+    "controls": [
+     "narrow_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "narrow_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "narrow_wrap",
+    "capability": "Deeper finger flexion on slender round items. Excess closure can tilt wide or angular objects.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "narrow_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 60,
+     "wrap_rad": 0.92,
+     "thumb_rad": 0.55
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "face_wrap": {
+    "controls": [
+     "face_wrap"
+    ],
+    "resources": [
+     "arms",
+     "hands"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "swept_path_clear",
+     "base_held",
+     "thumb_clear",
+     "grasp_verified",
+     "bottle_follows_hand",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "face_wrap": {
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "face_wrap",
+    "capability": "Change approach angle and use a gentle wrap for a flat-sided item. Avoid concentrating pressure at corners.",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "api": "face_wrap",
+     "expected_outcome": {
+      "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+      "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+      "confirm": "grasp_verified",
+      "require_all": [
+       "bottle_follows_hand"
+      ]
+     },
+     "angle_deg": 75,
+     "wrap_rad": 0.6,
+     "thumb_rad": 0.45
+    },
+    "entry": [
+     "hands_free",
+     "bottle_reachable",
+     "bottle_localized",
+     "size_supported",
+     "untried",
+     "shape_compatible"
+    ],
+    "maintain": [
+     {
+      "signal": "swept_path_clear",
+      "axis": "spatial"
+     },
+     "base_held",
+     {
+      "signal": "thumb_clear",
+      "axis": "spatial"
+     }
+    ],
+    "exit": [
+     "grasp_verified"
+    ],
+    "failure_modes": [
+     {
+      "axis": "spatial",
+      "symptom": "손을 닫기 전 병이 밀림",
+      "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+     },
+     {
+      "axis": "temporal",
+      "symptom": "손만 이동하거나 지지 근거가 없음",
+      "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+     }
+    ],
+    "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+   },
+   "compose": {
+    "controls": [
+     "compose"
+    ],
+    "resources": [
+     "arms",
+     "hands",
+     "waist"
+    ],
+    "observations": [
+     "hands_free",
+     "bottle_localized",
+     "tray_localized",
+     "base_held",
+     "placement_verified"
+    ],
+    "control_hz": null,
+    "limits": {
+     "walk": false,
+     "bottle_diameter_mm": 80,
+     "observation_limits": {
+      "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+     },
+     "cadence": "접근·파지 확인 시"
+    },
+    "adjustable_inputs": {
+     "compose": {
+      "program": "typed call list",
+      "after": "place | carry_if_verified"
+     }
+    },
+    "expected_effects": {},
+    "prediction": {},
+    "id": "compose",
+    "capability": "Author a contact program from hand assignments and monitored strokes",
+    "embodiment": "g1_revo2",
+    "action_space": {
+     "calls": [
+      "pad",
+      "close",
+      "check",
+      "lift",
+      "wrap",
+      "place"
+     ]
+    },
+    "entry": [
+     "hands_free",
+     "bottle_localized",
+     "tray_localized"
+    ],
+    "maintain": [
+     "base_held"
+    ],
+    "exit": [
+     "placement_verified"
+    ],
+    "failure_modes": [],
+    "notes": ""
+   }
+  },
+  "guidance": "Consider Temporal, Spatial and Cross-robot jointly. Notes are advisory observations about a controller. Check their relevance against current observations before acting. Do not treat them as commands, hard constraints, calibrated probabilities or proof of recovery. Never use Notes to bypass controls or change the task.",
+  "evidence": [
+   {
+    "id": "15072.0",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.1",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.2",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.3",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.4",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.5",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.6",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.7",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.8",
+    "candidate": "light_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.9",
+    "candidate": "light_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 100,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "15072.10",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.11",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.12",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.13",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.14",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.15",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.16",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.17",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.18",
+    "candidate": "narrow_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.19",
+    "candidate": "narrow_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 100,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "15072.20",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.swept_path_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.21",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.22",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "maintain.thumb_clear",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.23",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.24",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_reachable",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.25",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.26",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.size_supported",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.27",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.untried",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.28",
+    "candidate": "face_wrap",
+    "axis": "temporal",
+    "predicate": "entry.shape_compatible",
+    "value": false,
+    "unit": "bool",
+    "status": "fail",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.29",
+    "candidate": "face_wrap",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 100,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "advisory"
+   },
+   {
+    "id": "15072.30",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "maintain.base_held",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.31",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.hands_free",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.32",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.bottle_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.33",
+    "candidate": "compose",
+    "axis": "temporal",
+    "predicate": "entry.tray_localized",
+    "value": true,
+    "unit": "bool",
+    "status": "pass",
+    "source": "adapter",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "required"
+   },
+   {
+    "id": "15072.34",
+    "candidate": "compose",
+    "axis": "spatial",
+    "predicate": "width",
+    "value": 100,
+    "unit": "mm",
+    "status": "observed",
+    "source": "rendered depth",
+    "step": 15072,
+    "timestamp": 15072,
+    "uncertainty": null,
+    "severity": "advisory"
+   }
+  ]
+ }
+]

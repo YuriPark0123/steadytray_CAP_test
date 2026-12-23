@@ -1,0 +1,941 @@
+{
+  "state": "offline_review",
+  "scene": {
+    "pedestal_mm": {
+      "width": 150,
+      "depth": 180,
+      "height": 100,
+      "fixed": false
+    },
+    "bottle_mm": {
+      "diameter": 80,
+      "height": 150
+    },
+    "bottle_g": 20,
+    "tray_g": 640,
+    "handles": false
+  },
+  "contracts": {
+    "observe": {
+      "controls": [
+        "observe"
+      ],
+      "resources": [
+        "camera"
+      ],
+      "observations": [
+        "sensor_online",
+        "observation_updated"
+      ],
+      "control_hz": null,
+      "limits": {
+        "max_age_ms": 250,
+        "replay_camera_hz": 10,
+        "observation_limits": {
+          "camera": "가려진 물체 위치는 미확인으로 둔다."
+        },
+        "cadence": "프레임 수신 시"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "observe",
+      "capability": "Acquire a fresh passive observation",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "observe",
+        "expected_outcome": {
+          "change": "새 프레임과 대상별 검출 상태를 얻는다. 미검출도 관측 결과다.",
+          "recheck": "촬영 시각이 갱신되거나 관측이 만료될 때",
+          "confirm": "observation_updated",
+          "require_all": [
+            "sensor_online"
+          ]
+        }
+      },
+      "entry": [
+        "sensor_online"
+      ],
+      "maintain": [],
+      "exit": [
+        "observation_updated"
+      ],
+      "failure_modes": [
+        {
+          "axis": "temporal",
+          "symptom": "늦게 도착한 영상 또는 반복 프레임",
+          "response": "촬영 시각을 비교하고 이전 위치를 폐기한다."
+        },
+        {
+          "axis": "spatial",
+          "symptom": "목표가 시야 밖에 있음",
+          "response": "경로와 위치 근거 없이 탐색 보행으로 넘어가지 않는다."
+        }
+      ],
+      "notes": "[이전 실기 보고] 이전에는 캔이 카메라에 보이지 않는 경우가 있었다."
+    },
+    "align_empty": {
+      "controls": [
+        "align_empty"
+      ],
+      "resources": [
+        "arms",
+        "hands",
+        "legs",
+        "waist"
+      ],
+      "observations": [
+        "hands_free",
+        "target_localized",
+        "swept_path_clear",
+        "balance_ok",
+        "stance_verified"
+      ],
+      "control_hz": null,
+      "limits": {
+        "loaded_motion": false,
+        "clearance": "무릎·책상·받침대 포함",
+        "cadence": "정렬 구간마다"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "align_empty",
+      "capability": "Reposition before grasp using a checked path",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "align_empty",
+        "expected_outcome": {
+          "change": "빈손 상태에서 목표까지의 자세 오차를 줄이고 접근 경로를 다시 확인한다.",
+          "recheck": "정렬 구간 종료, 목표 소실 또는 경로 변경 시",
+          "confirm": "stance_verified",
+          "require_all": [
+            "hands_free",
+            "target_localized"
+          ]
+        }
+      },
+      "entry": [
+        "hands_free",
+        "target_localized"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "balance_ok",
+        "hands_free"
+      ],
+      "exit": [
+        "stance_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "무릎이나 팔의 경로 여유가 불명확함",
+          "response": "재관측하고 다음 구간을 보류한다."
+        },
+        {
+          "axis": "temporal",
+          "symptom": "이동 후 목표 오차가 줄지 않음",
+          "response": "이전 명령을 반복하지 않고 자세를 재측정한다."
+        }
+      ],
+      "notes": "[받침대 시뮬레이션] 빈손으로 탐색하는 중에도 무릎이 책상에 닿아 중단된 경우가 있었다."
+    },
+    "pick_bottle": {
+      "controls": [
+        "pick_bottle"
+      ],
+      "resources": [
+        "arms",
+        "hands"
+      ],
+      "observations": [
+        "hands_free",
+        "bottle_reachable",
+        "bottle_localized",
+        "swept_path_clear",
+        "base_held",
+        "thumb_clear",
+        "grasp_verified",
+        "bottle_follows_hand"
+      ],
+      "control_hz": null,
+      "limits": {
+        "walk": false,
+        "bottle_diameter_mm": 80,
+        "observation_limits": {
+          "hand": "닫기 명령만으로 파지를 확인할 수 없다."
+        },
+        "cadence": "접근·파지 확인 시"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "pick_bottle",
+      "capability": "Grasp the bottle without autonomous walking",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "pick_bottle",
+        "expected_outcome": {
+          "change": "손이 병을 지지하며 병이 손과 함께 움직인다.",
+          "recheck": "접근 중 병 위치 변화 또는 닫은 뒤 파지 확인 시",
+          "confirm": "grasp_verified",
+          "require_all": [
+            "bottle_follows_hand"
+          ]
+        }
+      },
+      "entry": [
+        "hands_free",
+        "bottle_reachable",
+        "bottle_localized"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "base_held",
+        {
+          "signal": "thumb_clear",
+          "axis": "spatial"
+        }
+      ],
+      "exit": [
+        "grasp_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "손을 닫기 전 병이 밀림",
+          "response": "접근을 보류하고 엄지와 병의 상대 위치를 다시 본다."
+        },
+        {
+          "axis": "temporal",
+          "symptom": "손만 이동하거나 지지 근거가 없음",
+          "response": "배치를 보류하고 파지 상태와 병 위치를 확인한다."
+        }
+      ],
+      "notes": "[이전 실기 보고] 약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+    },
+    "place_bottle": {
+      "controls": [
+        "place_bottle"
+      ],
+      "resources": [
+        "arms",
+        "hands"
+      ],
+      "observations": [
+        "grasp_verified",
+        "tray_localized",
+        "swept_path_clear",
+        "base_held",
+        "pedestal_support",
+        "placement_verified",
+        "hands_free",
+        "bottle_upright",
+        "bottle_on_tray",
+        "center_error"
+      ],
+      "control_hz": null,
+      "limits": {
+        "walk": false,
+        "placement_max_mm": 20,
+        "receiver_max_mm": 15,
+        "observation_limits": {
+          "camera": "서로 다른 프레임의 병과 트레이 위치를 합치지 않는다."
+        },
+        "cadence": "배치·해제 후"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "place_bottle",
+      "capability": "Place upright and verify after release",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "place_bottle",
+        "expected_outcome": {
+          "change": "병을 트레이 중앙에 세워 놓고 손을 뺀다. 다음 동작의 중심 허용 오차까지 목표로 한다.",
+          "recheck": "손을 뺀 뒤 병과 트레이를 함께 재관측했을 때",
+          "confirm": "placement_verified",
+          "require_all": [
+            "hands_free",
+            "bottle_upright",
+            "bottle_on_tray",
+            {
+              "signal": "center_error",
+              "axis": "spatial",
+              "max": 20,
+              "unit": "mm"
+            }
+          ]
+        }
+      },
+      "entry": [
+        "grasp_verified",
+        "tray_localized"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "base_held",
+        "pedestal_support"
+      ],
+      "exit": [
+        "placement_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "배치는 완료됐지만 운반 중심 조건이 불충분함",
+          "response": "재관측 후 거치와 재배치 가능 여부를 확인한다."
+        },
+        {
+          "axis": "temporal",
+          "symptom": "손을 뺀 뒤 트레이 위치가 확인되지 않음",
+          "response": "배치 완료를 보류한다. 병을 든 채 보행하지 않는다."
+        }
+      ],
+      "notes": "[받침대 시뮬레이션] 중앙에 놓인 병이 태그를 가린 사례가 있어 검출 실패만으로 병이 떨어졌다고 판단하기 어렵다."
+    },
+    "recenter": {
+      "controls": [
+        "recenter"
+      ],
+      "resources": [
+        "arms",
+        "hands"
+      ],
+      "observations": [
+        "hands_free",
+        "tray_localized",
+        "bottle_localized",
+        "correction_needed",
+        "recenter_available",
+        "swept_path_clear",
+        "base_held",
+        "pedestal_support",
+        "center_verified",
+        "bottle_upright",
+        "bottle_on_tray",
+        "center_error"
+      ],
+      "control_hz": null,
+      "limits": {
+        "implemented": false,
+        "center_max_mm": 15,
+        "walk": false,
+        "cadence": "미구현"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "recenter",
+      "capability": "Regrasp and place closer to center on a supported tray",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "recenter",
+        "expected_outcome": {
+          "change": "거치 중인 트레이의 병을 운반 허용 범위 안에 다시 세운다.",
+          "recheck": "재배치 후 손을 빼고 중심 오차를 재측정했을 때",
+          "confirm": "center_verified",
+          "require_all": [
+            "hands_free",
+            "bottle_upright",
+            "bottle_on_tray",
+            {
+              "signal": "center_error",
+              "axis": "spatial",
+              "max": 15,
+              "unit": "mm"
+            }
+          ]
+        }
+      },
+      "entry": [
+        "hands_free",
+        "tray_localized",
+        "bottle_localized",
+        "correction_needed",
+        "recenter_available"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "base_held",
+        "pedestal_support"
+      ],
+      "exit": [
+        "center_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "거치 또는 재파지 경로 미확인",
+          "response": "교정을 보류하고 새 관측을 요청한다."
+        }
+      ],
+      "notes": "[미검증 설계] 높이가 달라 책상에서 사용한 파지 경로의 재사용 가능성은 검증되지 않았다."
+    },
+    "seat_hands": {
+      "controls": [
+        "seat_hands"
+      ],
+      "resources": [
+        "arms",
+        "hands"
+      ],
+      "observations": [
+        "hands_free",
+        "stance_verified",
+        "tray_localized",
+        "swept_path_clear",
+        "base_held",
+        "pedestal_support",
+        "bottle_upright",
+        "bottle_on_tray",
+        "center_error",
+        "tray_stable",
+        "entry_verified",
+        "bilateral_entry_observed"
+      ],
+      "control_hz": null,
+      "limits": {
+        "center_max_mm": 15,
+        "fixed_pedestal": false,
+        "walk": false,
+        "observation_limits": {
+          "hand": "진입 위치는 손의 하중 지지를 증명하지 않는다."
+        },
+        "cadence": "진입 경로와 도착 시"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "seat_hands",
+      "capability": "Enter below the tray while the pedestal still supports it",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "seat_hands",
+        "expected_outcome": {
+          "change": "받침대가 무게를 지지하는 동안 양손이 트레이 아래 진입 위치에 도달한다.",
+          "recheck": "손이 테두리를 지나거나 받침대 위치가 변할 때",
+          "confirm": "entry_verified",
+          "require_all": [
+            "bilateral_entry_observed",
+            "tray_stable"
+          ]
+        }
+      },
+      "entry": [
+        "hands_free",
+        "stance_verified",
+        "tray_localized"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "base_held",
+        "pedestal_support",
+        "bottle_upright",
+        {
+          "signal": "bottle_on_tray",
+          "axis": "spatial"
+        },
+        {
+          "signal": "center_error",
+          "axis": "spatial",
+          "max": 15,
+          "unit": "mm"
+        },
+        {
+          "signal": "tray_stable",
+          "axis": "spatial"
+        }
+      ],
+      "exit": [
+        "entry_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "받침대 이동, 테두리 간섭 또는 좌우 진입 불균형",
+          "response": "들기를 보류하고 거치와 양손 경로를 재검사한다."
+        }
+      ],
+      "notes": "[시뮬레이션 접촉 분석] 기준 자세에서 엄지와 검지는 옆 경사면, 나머지 세 손가락은 바닥에 닿았다. 먼 모서리 걸림은 확인되지 않았다."
+    },
+    "take_load": {
+      "controls": [
+        "take_load"
+      ],
+      "resources": [
+        "arms",
+        "hands",
+        "legs",
+        "waist"
+      ],
+      "observations": [
+        "entry_verified",
+        "pedestal_support",
+        "receiver_prepared",
+        "swept_path_clear",
+        "balance_ok",
+        "support_envelope_ok",
+        "bottle_upright",
+        "bottle_on_tray",
+        "center_error",
+        "tray_stable",
+        "handoff_observed",
+        "both_supported",
+        "pedestal_clear",
+        "arm_support_live",
+        "relative_motion_ok",
+        "stable_window",
+        "history_ready",
+        "transfer_margin_ok",
+        "state_fresh"
+      ],
+      "control_hz": null,
+      "limits": {
+        "sim_step_ms": 2,
+        "walk": false,
+        "lift_check_ms": 3000,
+        "min_lift_mm": 20,
+        "center_max_mm": 15,
+        "tilt_max_deg": 10,
+        "observation_limits": {
+          "load": "접촉과 지지력, 기립 명령과 정책 첫 출력을 각각 비교한다."
+        },
+        "cadence": "시뮬레이션 물리 스텝마다"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "take_load",
+      "capability": "Acquire bilateral support, lift and preserve support at rest",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "take_load",
+        "expected_outcome": {
+          "change": "양손으로 하중을 받아 받침대에서 분리하고 팔 지지를 유지하며 인계 자세를 안정시킨다.",
+          "recheck": "분리 직후와 전환 직전, 지지 또는 명령 여유가 변할 때",
+          "confirm": "handoff_observed",
+          "require_all": [
+            "both_supported",
+            "pedestal_clear",
+            "arm_support_live",
+            "relative_motion_ok",
+            "stable_window",
+            "history_ready",
+            "transfer_margin_ok",
+            "state_fresh"
+          ]
+        }
+      },
+      "entry": [
+        "entry_verified",
+        "pedestal_support",
+        "receiver_prepared"
+      ],
+      "maintain": [
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "balance_ok",
+        "support_envelope_ok",
+        "bottle_upright",
+        {
+          "signal": "bottle_on_tray",
+          "axis": "spatial"
+        },
+        {
+          "signal": "center_error",
+          "axis": "spatial",
+          "max": 15,
+          "unit": "mm"
+        },
+        {
+          "signal": "tray_stable",
+          "axis": "spatial"
+        }
+      ],
+      "exit": [
+        "handoff_observed"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "편측 지지 소실 또는 받침대 재접촉",
+          "response": "인계를 보류하고 현재 지지와 거치 상태를 확인한다."
+        },
+        {
+          "axis": "temporal",
+          "symptom": "허리·발목 명령 여유나 첫 출력 연속성 미확인",
+          "response": "팔 지지를 유지하며 보행 전환을 보류한다."
+        }
+      ],
+      "notes": "[이전 손잡이 실기 로그] 이전 손잡이 구성에서는 허리 pitch 지지 명령을 정책 범위에서 재현하지 못했다. 해당 수치는 모터 한계로 쓸 수 없다.\n[이전 실기 보고] 전환 중 발목 하중 쏠림이 보고됐으나 원인은 미확인이다."
+    },
+    "steadytray": {
+      "controls": [
+        "steadytray"
+      ],
+      "resources": [
+        "arms",
+        "hands",
+        "legs",
+        "waist"
+      ],
+      "observations": [
+        "stable_window",
+        "history_ready",
+        "transfer_margin_ok",
+        "handoff_observed",
+        "bottle_upright",
+        "bottle_on_tray",
+        "center_error",
+        "tray_stable",
+        "arm_support_live",
+        "both_supported",
+        "pedestal_clear",
+        "relative_motion_ok",
+        "balance_ok",
+        "state_fresh",
+        "swept_path_clear",
+        "route_valid",
+        "destination_and_stop_verified",
+        "route_progress_verified",
+        "stop_window_complete",
+        "stop_xy_span",
+        "segment_vx_mps",
+        "segment_x_m"
+      ],
+      "control_hz": 50,
+      "limits": {
+        "sim_step_ms": 2,
+        "transfer_ms": 1000,
+        "center_max_mm": 15,
+        "tilt_max_deg": 10,
+        "drift_from_separation_max_mm": 30,
+        "sim_contact_loss_timeout_ms": 50,
+        "stand_recontact": false,
+        "stop_window_ms": 500,
+        "stop_xy_span_max_mm": 20,
+        "advisory": {
+          "finger_deg": 0.5,
+          "window_ms": 100,
+          "camera_motion_mm": 8
+        },
+        "observation_limits": {
+          "load": "손가락 경고만으로 미끄러짐을 확정할 수 없다.",
+          "motion": "명령과 별도로 각 구간의 실제 변위를 관측한다."
+        },
+        "cadence": "정책 50 Hz, 시뮬레이션 물리 스텝 2 ms"
+      },
+      "adjustable_inputs": {
+        "steadytray": {
+          "segment": "adapter-validated bounded velocity profile ID"
+        }
+      },
+      "expected_effects": {
+        "segment_vx_mps": [
+          "segment_x_m",
+          1
+        ]
+      },
+      "prediction": {},
+      "id": "steadytray",
+      "capability": "Frozen SteadyTray legs and waist with continuous arm and hand support",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "api": "steadytray",
+        "expected_outcome": {
+          "change": "양팔 지지를 유지하며 지정된 경로의 남은 거리를 줄이고 목적지에서 안정적으로 정지한다.",
+          "recheck": "구간 종료, 지지·방향·상대 이동 변화 또는 정지 관측창 종료 시",
+          "confirm": "destination_and_stop_verified",
+          "require_all": [
+            "route_progress_verified",
+            "stop_window_complete",
+            {
+              "signal": "stop_xy_span",
+              "axis": "spatial",
+              "max": 20,
+              "unit": "mm"
+            }
+          ]
+        }
+      },
+      "entry": [
+        "stable_window",
+        "history_ready",
+        "transfer_margin_ok",
+        "handoff_observed"
+      ],
+      "maintain": [
+        "bottle_upright",
+        {
+          "signal": "bottle_on_tray",
+          "axis": "spatial"
+        },
+        {
+          "signal": "center_error",
+          "axis": "spatial",
+          "max": 15,
+          "unit": "mm"
+        },
+        {
+          "signal": "tray_stable",
+          "axis": "spatial"
+        },
+        "arm_support_live",
+        {
+          "signal": "both_supported",
+          "axis": "spatial"
+        },
+        "pedestal_clear",
+        {
+          "signal": "relative_motion_ok",
+          "axis": "spatial"
+        },
+        "balance_ok",
+        "state_fresh",
+        {
+          "signal": "swept_path_clear",
+          "axis": "spatial"
+        },
+        "route_valid"
+      ],
+      "exit": [
+        "destination_and_stop_verified"
+      ],
+      "failure_modes": [
+        {
+          "axis": "spatial",
+          "symptom": "한쪽 지지 소실 또는 상대 이동 초과",
+          "response": "새 이동을 보류하고 지지와 정지 조건을 재검사한다."
+        },
+        {
+          "axis": "temporal",
+          "symptom": "실측 방향이 목표와 다르거나 정지 후에도 움직임이 남음",
+          "response": "완료를 보류하고 구간 변위와 횡이탈, 정지 편차를 분리해 본다."
+        }
+      ],
+      "notes": "[이전 실기 보고] 양쪽 손잡이와 병이 있던 무거운 구성에서 보행 시작 후 균형을 잃었다. 후진 입력 뒤 일시적인 전방 쏠림인지 지속 전진인지는 불명확하다.\n[받침대 시뮬레이션] 양손 접촉이 있어도 외력으로 트레이가 미끄러질 수 있고 후진 중 옆으로 벗어날 수 있다.\n[기존 기록 재검토] 손가락이 벌어지는 변화는 상대 이동 중단보다 먼저 나타난 경우와 중단 없이 나타난 경우가 모두 있다.\n[시뮬레이션 교란 비교] 손 지지 조건이 달라지면 같은 방향 보정에서 정지 실패가 늘었다. 후진 초기 전진량과 명령 지연, 이동 중 횡이탈을 함께 확인할 필요가 있다."
+    },
+    "direct": {
+      "controls": [
+        "observe",
+        "align_empty"
+      ],
+      "resources": [
+        "arms",
+        "hands",
+        "legs",
+        "waist"
+      ],
+      "observations": [
+        "hands_free",
+        "base_held",
+        "program_effect_observed",
+        "subcall_verified"
+      ],
+      "control_hz": null,
+      "limits": {
+        "max_actions": 4,
+        "recheck_each_call": true,
+        "loaded_motion": false,
+        "cadence": "하위 호출마다"
+      },
+      "adjustable_inputs": {},
+      "expected_effects": {},
+      "prediction": {},
+      "id": "direct",
+      "capability": "Bounded feedback using unloaded public skills",
+      "embodiment": "g1_revo2",
+      "action_space": {
+        "calls": [
+          "observe",
+          "align_empty"
+        ],
+        "expected_outcome": {
+          "change": "빈손 재관측·정렬로 요청한 관측 또는 자세의 변화를 확인한다.",
+          "recheck": "매 호출 전후 및 호출 예산 소진 시",
+          "confirm": "program_effect_observed",
+          "require_all": [
+            "subcall_verified"
+          ]
+        }
+      },
+      "entry": [
+        "hands_free",
+        "base_held"
+      ],
+      "maintain": [
+        "hands_free"
+      ],
+      "exit": [
+        "program_effect_observed"
+      ],
+      "failure_modes": [
+        {
+          "axis": "temporal",
+          "symptom": "하위 동작의 진입 조건 만료 또는 반복 호출",
+          "response": "호출을 보류하고 같은 후보 목록에서 다시 검사한다."
+        }
+      ],
+      "notes": "[미검증 설계] 지지를 유지한 채 복구하는 동작은 이 조합으로 검증되지 않았다."
+    }
+  },
+  "digest": "b6813b42d888d9a710a9d51227707c9f3a52e7832061fad946cbb1584aaf0096",
+  "sources": {
+    "prior": "사용자가 설명한 이전 실기 경험. 새 받침대 구성에서 재현 여부 미확인",
+    "waist": "사용자가 제공한 손잡이 구성의 기립 전환 로그. 허리 지지 명령 비교",
+    "field": "../field/README.md",
+    "contact": "../field/contact-summary.md",
+    "pilot": "../field/chain.py",
+    "slip": "../field/slip.py",
+    "replay": "REPLAY.md",
+    "stress": "ROBUSTNESS.md",
+    "design": "README.md",
+    "place": "../../../cap_pnp/language_carry.py",
+    "program": "../../../../RoboBRIDGE-X/src/robobridge_x/harness/recovery_program.py"
+  },
+  "provenance": {
+    "observe": {
+      "references": [
+        "replay"
+      ],
+      "notes": [
+        {
+          "source": "prior",
+          "text": "이전에는 캔이 카메라에 보이지 않는 경우가 있었다."
+        }
+      ]
+    },
+    "align_empty": {
+      "references": [
+        "field",
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "field",
+          "text": "빈손으로 탐색하는 중에도 무릎이 책상에 닿아 중단된 경우가 있었다."
+        }
+      ]
+    },
+    "pick_bottle": {
+      "references": [
+        "pilot",
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "prior",
+          "text": "약간 굽힌 엄지가 접근 중 걸렸다는 보고가 있다. 병 크기와 손 자세가 달라 원인은 미확인이다."
+        }
+      ]
+    },
+    "place_bottle": {
+      "references": [
+        "place",
+        "slip",
+        "pilot"
+      ],
+      "notes": [
+        {
+          "source": "field",
+          "text": "중앙에 놓인 병이 태그를 가린 사례가 있어 검출 실패만으로 병이 떨어졌다고 판단하기 어렵다."
+        }
+      ]
+    },
+    "recenter": {
+      "references": [
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "design",
+          "text": "높이가 달라 책상에서 사용한 파지 경로의 재사용 가능성은 검증되지 않았다."
+        }
+      ]
+    },
+    "seat_hands": {
+      "references": [
+        "field",
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "contact",
+          "text": "기준 자세에서 엄지와 검지는 옆 경사면, 나머지 세 손가락은 바닥에 닿았다. 먼 모서리 걸림은 확인되지 않았다."
+        }
+      ]
+    },
+    "take_load": {
+      "references": [
+        "slip",
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "waist",
+          "text": "이전 손잡이 구성에서는 허리 pitch 지지 명령을 정책 범위에서 재현하지 못했다. 해당 수치는 모터 한계로 쓸 수 없다."
+        },
+        {
+          "source": "prior",
+          "text": "전환 중 발목 하중 쏠림이 보고됐으나 원인은 미확인이다."
+        }
+      ]
+    },
+    "steadytray": {
+      "references": [
+        "slip",
+        "replay"
+      ],
+      "notes": [
+        {
+          "source": "prior",
+          "text": "양쪽 손잡이와 병이 있던 무거운 구성에서 보행 시작 후 균형을 잃었다. 후진 입력 뒤 일시적인 전방 쏠림인지 지속 전진인지는 불명확하다."
+        },
+        {
+          "source": "field",
+          "text": "양손 접촉이 있어도 외력으로 트레이가 미끄러질 수 있고 후진 중 옆으로 벗어날 수 있다."
+        },
+        {
+          "source": "replay",
+          "text": "손가락이 벌어지는 변화는 상대 이동 중단보다 먼저 나타난 경우와 중단 없이 나타난 경우가 모두 있다."
+        },
+        {
+          "source": "stress",
+          "text": "손 지지 조건이 달라지면 같은 방향 보정에서 정지 실패가 늘었다. 후진 초기 전진량과 명령 지연, 이동 중 횡이탈을 함께 확인할 필요가 있다."
+        }
+      ]
+    },
+    "direct": {
+      "references": [
+        "program",
+        "design"
+      ],
+      "notes": [
+        {
+          "source": "design",
+          "text": "지지를 유지한 채 복구하는 동작은 이 조합으로 검증되지 않았다."
+        }
+      ]
+    }
+  }
+}

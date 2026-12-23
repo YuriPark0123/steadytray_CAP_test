@@ -1,0 +1,22 @@
+fault,candidate,veto,reasons,after_three,old_rejected,new_accepted,passed
+lost_target,pick_bottle,reobserve,entry.bottle_localized,reselect,True,True,True
+blocked_thumb,pick_bottle,reobserve,maintain.thumb_clear,reselect,True,True,True
+knee_path,align_empty,reobserve,maintain.swept_path_clear,reselect,True,True,True
+failed_grasp,place_bottle,reobserve,entry.grasp_verified,reselect,True,True,True
+tray_occluded,place_bottle,reobserve,entry.tray_localized,reselect,True,True,True
+loose_pedestal,seat_hands,reobserve,maintain.pedestal_support,reselect,True,True,True
+off_center,seat_hands,reobserve,maintain.center_error.max,reselect,True,True,True
+margin_missing,steadytray,reobserve,entry.transfer_margin_ok,reselect,True,True,True
+route_closed,steadytray,preserve_support,maintain.route_valid,reselect,True,True,True
+stale_frame,steadytray,preserve_support,maintain.state_fresh,reselect,True,True,True
+uncertain_center,steadytray,preserve_support,maintain.center_error.max,reselect,True,True,True
+support_lost,steadytray,review_required,maintain.both_supported,review_required,True,False,True
+left_conflict,steadytray,review_required,left_supported,review_required,True,False,True
+right_conflict,steadytray,review_required,right_supported,review_required,True,False,True
+both_claimed,steadytray,review_required,support_conflict,review_required,True,False,True
+slip,steadytray,review_required,maintain.relative_motion_ok,review_required,True,False,True
+wrong_way,steadytray,review_required,direction_ok,review_required,True,False,True
+bottle_displaced,steadytray,review_required,maintain.center_error.max,review_required,True,False,True
+release_conflict,steadytray,review_required,ownership_conflict,review_required,True,False,True
+combined,steadytray,review_required,maintain.balance_ok maintain.route_valid,review_required,True,False,True
+lift_support,take_load,review_required,maintain.support_envelope_ok,review_required,True,False,True

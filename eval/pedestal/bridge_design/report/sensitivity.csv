@@ -1,0 +1,13 @@
+signal,threshold,stopped,early,other,other_alerts,lead_min,lead_max
+motion,5,5,2,23,6,8,16
+motion,8,5,2,23,2,8,16
+motion,10,5,1,23,1,16,16
+motion,15,5,0,23,1,,
+opening,0.3,5,5,23,23,50,88
+opening,0.5,5,5,23,10,50,76
+opening,0.7,5,5,23,7,30,68
+opening,0.9,5,5,23,4,30,50
+paired,0.3,5,5,23,23,50,76
+paired,0.5,5,5,23,8,50,76
+paired,0.7,5,5,23,5,30,68
+paired,0.9,5,4,23,1,30,50
